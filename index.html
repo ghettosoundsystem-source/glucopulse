@@ -1,1 +1,5125 @@
+<!DOCTYPE html>
 
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+
+    <title>GlucoPulse — T1D Glucose & Trend Monitor</title>
+
+
+
+    <!-- PWA & Mobile Home Screen Configuration -->
+
+    <meta name="theme-color" content="#020617">
+
+    <meta name="description" content="Type 1 Diabetes glucose tracking, automated check-in reminders, trend alarms, CGM sync, and 3-carer alerts.">
+
+    <meta name="mobile-web-app-capable" content="yes">
+
+    <meta name="apple-mobile-web-app-capable" content="yes">
+
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+    <meta name="apple-mobile-web-app-title" content="GlucoPulse">
+
+    <link rel="manifest" href="./manifest.json" id="pwa-manifest-link">
+
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230f172a'/%3E%3Cpath d='M96 272h72l48-128 72 240 56-112h72' fill='none' stroke='%232dd4bf' stroke-width='36' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230f172a'/%3E%3Cpath d='M96 272h72l48-128 72 240 56-112h72' fill='none' stroke='%232dd4bf' stroke-width='36' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+
+
+
+    <!-- Tailwind CSS for responsive layout and adaptive styling -->
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Tone.js for distinct clinical audio alarms and check-in chimes -->
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <!-- Inter & JetBrains Mono typography for high legibility -->
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+
+
+
+    <style>
+
+        body {
+
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+
+            -webkit-tap-highlight-color: transparent;
+
+            padding-top: env(safe-area-inset-top);
+
+            padding-bottom: env(safe-area-inset-bottom);
+
+        }
+
+
+
+        .font-mono-num {
+
+            font-family: 'JetBrains Mono', monospace;
+
+            font-variant-numeric: tabular-nums;
+
+        }
+
+
+
+        @keyframes alarmPulse {
+
+            0%, 100% { opacity: 1; transform: scale(1); }
+
+            50% { opacity: 0.93; transform: scale(0.996); }
+
+        }
+
+
+
+        .animate-alarm {
+
+            animation: alarmPulse 1.2s infinite ease-in-out;
+
+        }
+
+
+
+        ::-webkit-scrollbar {
+
+            width: 6px;
+
+            height: 6px;
+
+        }
+
+        ::-webkit-scrollbar-track {
+
+            background: transparent;
+
+        }
+
+        ::-webkit-scrollbar-thumb {
+
+            background: rgba(148, 163, 184, 0.35);
+
+            border-radius: 9999px;
+
+        }
+
+    </style>
+
+</head>
+
+<body class="bg-slate-950 text-slate-100 min-h-screen transition-colors duration-200" id="app-body">
+
+
+
+    <!-- Top Medical Companion Notice -->
+
+    <div class="bg-slate-900/90 border-b border-slate-800 px-4 py-1.5 text-center text-[11px] text-slate-400">
+
+        Personal T1D tracking & reminder companion — always confirm treatment decisions with a calibrated blood glucose meter or certified CGM.
+
+    </div>
+
+
+
+    <!-- Non-Intrusive Toast Notification -->
+
+    <div id="app-toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 border border-teal-500/40 text-teal-200 px-4 py-2.5 rounded-2xl shadow-2xl text-xs font-medium flex items-center gap-2">
+
+        <span class="w-2 h-2 rounded-full bg-teal-400"></span>
+
+        <span id="app-toast-text">Action completed</span>
+
+    </div>
+
+
+
+    <!-- Active Alarm / Reminder Banner (Hidden unless triggered) -->
+
+    <div id="active-alarm-banner" class="hidden sticky top-0 z-40 px-4 py-3.5 shadow-2xl border-b transition-all">
+
+        <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+
+            <div class="flex items-start gap-3">
+
+                <div class="p-2 rounded-xl bg-white/15 shrink-0 mt-0.5">
+
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+
+                    </svg>
+
+                </div>
+
+                <div>
+
+                    <div class="flex items-center gap-2">
+
+                        <span id="alarm-badge" class="text-[10px] font-mono-num font-bold uppercase tracking-widest px-2 py-0.5 rounded bg-black/25 text-white">
+
+                            URGENT ALERT
+
+                        </span>
+
+                        <span id="alarm-time" class="text-xs text-white/80 font-mono-num">Just now</span>
+
+                    </div>
+
+                    <h2 id="alarm-title" class="text-base sm:text-lg font-bold text-white mt-0.5">
+
+                        Urgent Low Blood Sugar Detected
+
+                    </h2>
+
+                    <p id="alarm-guidance" class="text-xs sm:text-sm text-white/90 mt-0.5">
+
+                        Consider 15g fast-acting carbohydrates and re-check blood glucose in 15 minutes.
+
+                    </p>
+
+                    <!-- 1-Tap Family / Carer Emergency Escalation Bar -->
+
+                    <div id="carer-escalation-bar" class="hidden mt-2.5 pt-2 border-t border-white/20 flex flex-wrap items-center gap-2">
+
+                        <span id="carer-push-status" class="text-[11px] font-mono-num font-semibold bg-black/25 px-2 py-1 rounded-lg text-white">
+
+                            Care Circle Alerted
+
+                        </span>
+
+                        <div id="carer-sms-buttons" class="flex flex-wrap items-center gap-1.5"></div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+
+            <div class="flex items-center gap-2 w-full sm:w-auto justify-end shrink-0">
+
+                <button type="button" id="btn-snooze-reminder" class="hidden px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition cursor-pointer">
+
+                    Snooze 10m
+
+                </button>
+
+                <button type="button" id="btn-acknowledge-alarm" class="px-4 py-2 rounded-xl bg-white text-slate-950 hover:bg-slate-100 text-xs font-bold uppercase tracking-wider shadow-md transition cursor-pointer">
+
+                    Acknowledge & Silence
+
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+
+    <!-- Main Application Container -->
+
+    <div class="max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-5">
+
+
+
+        <!-- Header Bar -->
+
+        <header class="flex flex-wrap items-center justify-between gap-3">
+
+            <div class="flex items-center gap-3">
+
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-teal-400 to-sky-500 flex items-center justify-center shadow-lg shadow-teal-500/20">
+
+                    <svg class="w-6 h-6 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l3-7 4 14 3-7h4"/>
+
+                    </svg>
+
+                </div>
+
+                <div>
+
+                    <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white flex items-center gap-2">
+
+                        GlucoPulse
+
+                        <span class="text-[11px] font-mono-num font-semibold px-2 py-0.5 rounded-full bg-teal-500/15 text-teal-300 border border-teal-500/30">
+
+                            T1D PWA
+
+                        </span>
+
+                    </h1>
+
+                    <p class="text-xs text-slate-400">Automated Check-In Reminders, CGM Sync & 3-Carer Alarms</p>
+
+                </div>
+
+            </div>
+
+
+
+            <!-- Install App Button (Shown when installable), Unit Toggle, Sound Toggle & Threshold Settings -->
+
+            <div class="flex flex-wrap items-center gap-2">
+
+                <button type="button" id="btn-install-pwa" class="hidden px-3 py-2 rounded-xl bg-gradient-to-r from-teal-400 to-sky-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 shadow-lg shadow-teal-500/20 transition cursor-pointer">
+
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+
+                    </svg>
+
+                    <span>Install App</span>
+
+                </button>
+
+
+
+                <!-- mmol/L vs mg/dL Unit Switcher -->
+
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-1 flex items-center text-xs font-mono-num">
+
+                    <button type="button" id="unit-mmol" class="px-2.5 py-1.5 rounded-lg font-bold bg-teal-500 text-slate-950 transition cursor-pointer">
+
+                        mmol/L
+
+                    </button>
+
+                    <button type="button" id="unit-mgdl" class="px-2.5 py-1.5 rounded-lg font-semibold text-slate-400 hover:text-white transition cursor-pointer">
+
+                        mg/dL
+
+                    </button>
+
+                </div>
+
+
+
+                <!-- Audio Enable / Mute Toggle -->
+
+                <button type="button" id="btn-audio-toggle" class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 text-teal-400 transition cursor-pointer" title="Toggle Alarm Sounds">
+
+                    <svg id="icon-audio-on" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+
+                    </svg>
+
+                    <svg id="icon-audio-off" class="hidden w-5 h-5 text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+
+                    </svg>
+
+                </button>
+
+
+
+                <!-- Settings / Alarm Thresholds Button -->
+
+                <button type="button" id="btn-open-settings" class="px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-sky-500/50 text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition cursor-pointer">
+
+                    <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+
+                    </svg>
+
+                    <span>Alarms & Ranges</span>
+
+                </button>
+
+            </div>
+
+        </header>
+
+
+
+        <!-- Cross-Device Sync & Background Protection Status Bar -->
+
+        <div class="bg-slate-900/80 border border-slate-800/90 rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+
+            <div class="flex items-center gap-2 min-w-0">
+
+                <span id="sync-status-dot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0 shadow-[0_0_8px_#34d399]"></span>
+
+                <span id="sync-status-text" class="font-medium text-slate-300 truncate">Initializing storage...</span>
+
+            </div>
+
+
+
+            <div class="flex items-center gap-2 flex-wrap">
+
+                <!-- Cross-Device Sync Key / Pair Devices Button -->
+
+                <button type="button" id="btn-open-device-sync" class="px-2.5 py-1.5 rounded-xl bg-teal-500/15 hover:bg-teal-500/25 border border-teal-500/35 text-[11px] font-bold text-teal-300 flex items-center gap-1.5 transition cursor-pointer" title="View or enter your Device Sync Key to sync across your phone, tablet, and PC">
+
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
+
+                    </svg>
+
+                    <span id="device-sync-btn-label">Sync Key / Link Device</span>
+
+                </button>
+
+
+
+                <!-- Screen Wake Lock Toggle -->
+
+                <button type="button" id="btn-wake-lock" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-slate-200 flex items-center gap-1.5 transition cursor-pointer" title="Keep screen awake so alarms sound immediately">
+
+                    <svg class="w-3.5 h-3.5 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+
+                    </svg>
+
+                    <span id="wake-lock-label">Keep Awake: Off</span>
+
+                </button>
+
+
+
+                <!-- Native Device Alarm (.ics) Export -->
+
+                <button type="button" id="btn-device-alarm" class="px-2.5 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-[11px] font-semibold text-sky-300 flex items-center gap-1.5 transition cursor-pointer" title="Add next check-in to your phone or computer calendar alarm so it rings even if the app is closed">
+
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+
+                    </svg>
+
+                    <span>Device Alarm</span>
+
+                </button>
+
+            </div>
+
+        </div>
+
+
+
+        <!-- CGM Sensor Sync & 3-Carer Care Circle Bar -->
+
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+
+            <!-- Left: CGM Sensor Status & Quick Live Stream Toggle -->
+
+            <div class="flex flex-wrap items-center gap-2.5">
+
+                <div class="flex items-center gap-2">
+
+                    <span id="cgm-status-dot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+
+                    <span class="text-xs font-bold text-white">CGM Sync:</span>
+
+                    <span id="cgm-status-label" class="text-xs font-mono-num text-slate-400">Manual / Standby</span>
+
+                </div>
+
+
+
+                <button type="button" id="btn-toggle-cgm-sim" class="px-2.5 py-1 rounded-xl bg-teal-500/15 hover:bg-teal-500/25 border border-teal-500/30 text-[11px] font-semibold text-teal-300 transition cursor-pointer" title="Simulate automatic Continuous Glucose Monitor readings">
+
+                    Start Live CGM Stream
+
+                </button>
+
+            </div>
+
+
+
+            <!-- Right: Care Circle Code, Carer Count & Setup Modal Button -->
+
+            <div class="flex flex-wrap items-center gap-2">
+
+                <button type="button" id="btn-copy-circle-code" class="px-2.5 py-1 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-[11px] font-mono-num text-purple-300 cursor-pointer" title="Click to copy Care Circle Code to share with your 3 carers">
+
+                    Circle Code: <strong id="display-circle-code">GP-0000</strong>
+
+                </button>
+
+
+
+                <button type="button" id="btn-open-cgm-carers" class="px-3 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/40 text-xs font-bold text-purple-200 flex items-center gap-1.5 transition cursor-pointer">
+
+                    <svg class="w-4 h-4 text-purple-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>-1.857M7 20H2v-2
+
+                    </svg>
+
+                    <span id="btn-carers-label">Link CGM & 3 Carers (0/3)</span>
+
+                </button>
+
+            </div>
+
+        </div>
+
+
+
+        <!-- Carer Remote Follow Banner (Shown only when viewing another person's Care Circle) -->
+
+        <div id="follow-mode-banner" class="hidden bg-purple-950/80 border border-purple-500/40 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+
+            <div class="flex items-center gap-2 text-purple-200">
+
+                <span class="w-2 h-2 rounded-full bg-purple-400 animate-ping"></span>
+
+                <span><strong>Carer Follow Mode Active:</strong> Monitoring Care Circle <span id="following-code-label" class="font-mono-num font-bold text-white"></span> in real time.</span>
+
+            </div>
+
+            <button type="button" id="btn-exit-follow" class="px-3 py-1 rounded-xl bg-purple-500/30 hover:bg-purple-500/40 text-white font-semibold cursor-pointer">
+
+                Return to My Monitor
+
+            </button>
+
+        </div>
+
+
+
+        <!-- Top Grid: Current Glucose Hero + Automated Reminder Scheduler -->
+
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+
+
+            <!-- Current Glucose & Trend Status Card (7 cols) -->
+
+            <div id="hero-status-card" class="lg:col-span-7 bg-slate-900/90 border border-slate-800 rounded-3xl p-5 sm:p-6 flex flex-col justify-between relative overflow-hidden">
+
+                <div class="flex items-start justify-between gap-2">
+
+                    <div>
+
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Latest Blood Glucose</span>
+
+                        <div class="flex items-center gap-2 mt-1">
+
+                            <span id="status-pill" class="px-2.5 py-1 rounded-full text-xs font-bold tracking-wide bg-slate-800 text-slate-300 border border-slate-700">
+
+                                READY · NO READINGS
+
+                            </span>
+
+                            <span id="last-reading-age" class="text-xs font-mono-num text-slate-400">
+
+                                Awaiting first check
+
+                            </span>
+
+                        </div>
+
+                    </div>
+
+
+
+                    <!-- Test Alarms Quick Menu -->
+
+                    <div class="relative">
+
+                        <button type="button" id="btn-test-menu" class="px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 text-[11px] font-semibold text-slate-300 flex items-center gap-1 cursor-pointer">
+
+                            <span>Test Alarms</span>
+
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+
+                            </svg>
+
+                        </button>
+
+                        <div id="test-alarms-dropdown" class="hidden absolute right-0 mt-1.5 w-48 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-1.5 z-30 text-xs">
+
+                            <button type="button" data-test="LOW" class="w-full text-left px-3 py-2 rounded-xl hover:bg-rose-500/20 text-rose-300 font-medium cursor-pointer">
+
+                                Simulate Low Alarm
+
+                            </button>
+
+                            <button type="button" data-test="HIGH" class="w-full text-left px-3 py-2 rounded-xl hover:bg-amber-500/20 text-amber-300 font-medium cursor-pointer">
+
+                                Simulate High Alarm
+
+                            </button>
+
+                            <button type="button" data-test="TREND_DROP" class="w-full text-left px-3 py-2 rounded-xl hover:bg-orange-500/20 text-orange-300 font-medium cursor-pointer">
+
+                                Simulate Rapid Drop
+
+                            </button>
+
+                            <button type="button" data-test="REMINDER" class="w-full text-left px-3 py-2 rounded-xl hover:bg-sky-500/20 text-sky-300 font-medium cursor-pointer">
+
+                                Test Check-In Chime
+
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+
+                <!-- Main Glucose Readout & Trend Vector -->
+
+                <div class="my-5 flex flex-wrap items-baseline gap-4">
+
+                    <div class="flex items-baseline gap-2">
+
+                        <span id="hero-glucose-val" class="font-mono-num text-5xl sm:text-6xl font-extrabold tracking-tight text-white">
+
+                            --
+
+                        </span>
+
+                        <span id="hero-glucose-unit" class="font-mono-num text-base sm:text-lg font-semibold text-slate-400">
+
+                            mmol/L
+
+                        </span>
+
+                    </div>
+
+
+
+                    <!-- Trend Direction Badge -->
+
+                    <div id="trend-indicator-box" class="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-slate-800/90 border border-slate-700/80">
+
+                        <span id="hero-trend-arrow" class="text-2xl font-bold text-slate-400 leading-none">—</span>
+
+                        <div class="flex flex-col">
+
+                            <span id="hero-trend-label" class="text-xs font-bold text-slate-200">No trend yet</span>
+
+                            <span id="hero-trend-rate" class="text-[11px] font-mono-num text-slate-400">Log 2+ readings</span>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+
+                <!-- 20-Min Predictive Projection & Target Range Footer -->
+
+                <div class="pt-3.5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+
+                    <div class="flex items-center gap-1.5 text-slate-300">
+
+                        <span class="text-slate-400">20-min forecast:</span>
+
+                        <span id="hero-forecast" class="font-mono-num font-bold text-slate-300">--</span>
+
+                    </div>
+
+                    <div class="text-slate-400 font-mono-num">
+
+                        Target: <span id="hero-target-range" class="text-slate-200 font-semibold">3.9 – 10.0 mmol/L</span>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+
+            <!-- Automated Check-In Reminder Timer Card (5 cols) -->
+
+            <div class="lg:col-span-5 bg-slate-900/90 border border-slate-800 rounded-3xl p-5 sm:p-6 flex flex-col justify-between">
+
+                <div>
+
+                    <div class="flex items-center justify-between">
+
+                        <span class="text-xs font-semibold uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
+
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+
+                            </svg>
+
+                            Auto Check-In Timer
+
+                        </span>
+
+                        <button type="button" id="btn-toggle-timer" class="px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[11px] font-bold cursor-pointer">
+
+                            ACTIVE
+
+                        </button>
+
+                    </div>
+
+
+
+                    <!-- Live Countdown Display -->
+
+                    <div class="mt-4 flex items-baseline justify-between">
+
+                        <div>
+
+                            <div id="reminder-countdown" class="font-mono-num text-3xl sm:text-4xl font-extrabold text-white">
+
+                                02:00:00
+
+                            </div>
+
+                            <p id="reminder-next-at" class="text-xs text-slate-400 mt-1">
+
+                                Scheduled check-in reminder
+
+                            </p>
+
+                        </div>
+
+
+
+                        <button type="button" id="btn-demo-5s" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-sky-300 transition cursor-pointer" title="Set timer to 5 seconds to preview the automatic check-in reminder">
+
+                            5s Demo
+
+                        </button>
+
+                    </div>
+
+                </div>
+
+
+
+                <!-- Interval Preset Selector Pills -->
+
+                <div class="mt-5 pt-3.5 border-t border-slate-800/80">
+
+                    <span class="block text-[11px] font-medium text-slate-400 mb-2">Reminder Frequency (resets automatically on entry):</span>
+
+                    <div class="grid grid-cols-5 gap-1.5 text-xs font-mono-num">
+
+                        <button type="button" data-mins="15" class="interval-btn py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold transition cursor-pointer">15m</button>
+
+                        <button type="button" data-mins="30" class="interval-btn py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold transition cursor-pointer">30m</button>
+
+                        <button type="button" data-mins="60" class="interval-btn py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold transition cursor-pointer">1h</button>
+
+                        <button type="button" data-mins="120" class="interval-btn py-1.5 rounded-xl bg-sky-500 text-slate-950 font-bold transition cursor-pointer">2h</button>
+
+                        <button type="button" data-mins="180" class="interval-btn py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold transition cursor-pointer">3h</button>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+
+        <!-- Quick Glucose Log Entry Form -->
+
+        <section class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 sm:p-6">
+
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+
+                <div>
+
+                    <h2 class="text-sm sm:text-base font-bold text-white">Log Blood Glucose Reading</h2>
+
+                    <p class="text-xs text-slate-400">Automatically evaluates highs, lows, and rapid rate-of-change trends upon entry.</p>
+
+                </div>
+
+                <span id="entry-feedback" class="hidden text-xs font-semibold px-3 py-1 rounded-full bg-teal-500/15 text-teal-300 border border-teal-500/30">
+
+                    Reading logged & timer reset
+
+                </span>
+
+            </div>
+
+
+
+            <form id="glucose-form" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+
+                <!-- Blood Sugar Value Input -->
+
+                <div class="sm:col-span-3">
+
+                    <label for="input-glucose" class="block text-xs font-semibold text-slate-300 mb-1.5">
+
+                        Glucose (<span id="form-unit-label">mmol/L</span>) *
+
+                    </label>
+
+                    <input
+
+                        id="input-glucose"
+
+                        type="number"
+
+                        step="0.1"
+
+                        min="0.5"
+
+                        max="600"
+
+                        required
+
+                        placeholder="e.g. 6.2"
+
+                        class="w-full font-mono-num text-lg font-bold bg-slate-950 border border-slate-700 focus:border-teal-400 focus:outline-none rounded-xl px-3.5 py-2.5 text-white"
+
+                    />
+
+                </div>
+
+
+
+                <!-- When Measured Selector -->
+
+                <div class="sm:col-span-2">
+
+                    <label for="input-time-offset" class="block text-xs font-semibold text-slate-300 mb-1.5">
+
+                        Measured
+
+                    </label>
+
+                    <select id="input-time-offset" class="w-full text-xs font-medium bg-slate-950 border border-slate-700 focus:border-teal-400 focus:outline-none rounded-xl px-3 py-3 text-slate-200">
+
+                        <option value="0">Just now</option>
+
+                        <option value="5">5 mins ago</option>
+
+                        <option value="10">10 mins ago</option>
+
+                        <option value="15">15 mins ago</option>
+
+                        <option value="30">30 mins ago</option>
+
+                    </select>
+
+                </div>
+
+
+
+                <!-- Context Tag -->
+
+                <div class="sm:col-span-3">
+
+                    <label for="input-context" class="block text-xs font-semibold text-slate-300 mb-1.5">
+
+                        Context
+
+                    </label>
+
+                    <select id="input-context" class="w-full text-xs font-medium bg-slate-950 border border-slate-700 focus:border-teal-400 focus:outline-none rounded-xl px-3 py-3 text-slate-200">
+
+                        <option value="Routine Check">Routine Check</option>
+
+                        <option value="Pre-Meal">Pre-Meal</option>
+
+                        <option value="Post-Meal (2h)">Post-Meal (2h)</option>
+
+                        <option value="Fasting / Waking">Fasting / Waking</option>
+
+                        <option value="Pre-Exercise">Pre-Exercise</option>
+
+                        <option value="Hypo Recheck">Hypo Recheck</option>
+
+                        <option value="Bedtime">Bedtime</option>
+
+                    </select>
+
+                </div>
+
+
+
+                <!-- Optional Carbs & Insulin -->
+
+                <div class="sm:col-span-2 grid grid-cols-2 gap-2">
+
+                    <div>
+
+                        <label for="input-carbs" class="block text-[11px] font-semibold text-slate-400 mb-1.5">Carbs (g)</label>
+
+                        <input id="input-carbs" type="number" min="0" max="300" placeholder="0" class="w-full font-mono-num text-xs bg-slate-950 border border-slate-700 focus:border-teal-400 focus:outline-none rounded-xl px-2.5 py-3 text-white" />
+
+                    </div>
+
+                    <div>
+
+                        <label for="input-insulin" class="block text-[11px] font-semibold text-slate-400 mb-1.5">Insulin (U)</label>
+
+                        <input id="input-insulin" type="number" step="0.5" min="0" max="100" placeholder="0" class="w-full font-mono-num text-xs bg-slate-950 border border-slate-700 focus:border-teal-400 focus:outline-none rounded-xl px-2.5 py-3 text-white" />
+
+                    </div>
+
+                </div>
+
+
+
+                <!-- Submit Button -->
+
+                <div class="sm:col-span-2">
+
+                    <button type="submit" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-teal-400 to-sky-500 hover:brightness-105 text-slate-950 font-extrabold text-xs uppercase tracking-wider shadow-lg shadow-teal-500/20 transition cursor-pointer">
+
+                        Log Check
+
+                    </button>
+
+                </div>
+
+            </form>
+
+        </section>
+
+
+
+        <!-- Trend Graph & Time-In-Range Analytics -->
+
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+
+
+            <!-- Interactive Glucose Trend Chart (8 cols) -->
+
+            <div class="lg:col-span-8 bg-slate-900/90 border border-slate-800 rounded-3xl p-5 sm:p-6 flex flex-col">
+
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+
+                    <div>
+
+                        <h2 class="text-sm sm:text-base font-bold text-white">Glucose Trend & Target Corridor</h2>
+
+                        <p id="chart-hover-info" class="text-xs text-slate-400 font-mono-num">
+
+                            Hover or tap any point on the curve for details
+
+                        </p>
+
+                    </div>
+
+
+
+                    <!-- Time Horizon Filter -->
+
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-1 flex items-center text-xs font-mono-num">
+
+                        <button type="button" data-hours="6" class="horizon-btn px-2.5 py-1 rounded-lg text-slate-400 hover:text-white cursor-pointer">6h</button>
+
+                        <button type="button" data-hours="12" class="horizon-btn px-2.5 py-1 rounded-lg bg-slate-800 text-teal-300 font-bold cursor-pointer">12h</button>
+
+                        <button type="button" data-hours="24" class="horizon-btn px-2.5 py-1 rounded-lg text-slate-400 hover:text-white cursor-pointer">24h</button>
+
+                    </div>
+
+                </div>
+
+
+
+                <!-- Responsive Trend Canvas Container -->
+
+                <div id="chart-container" class="relative w-full h-60 sm:h-64 bg-slate-950/70 rounded-2xl border border-slate-800/80 overflow-hidden">
+
+                    <canvas id="trendChart"></canvas>
+
+                </div>
+
+
+
+                <!-- Chart Legend -->
+
+                <div class="mt-3 flex flex-wrap items-center gap-4 text-[11px] text-slate-400">
+
+                    <span class="flex items-center gap-1.5">
+
+                        <span class="w-3 h-3 rounded-sm bg-emerald-500/20 border border-emerald-500/40"></span>
+
+                        Target Zone
+
+                    </span>
+
+                    <span class="flex items-center gap-1.5">
+
+                        <span class="w-2.5 h-2.5 rounded-full bg-teal-400"></span>
+
+                        In Range
+
+                    </span>
+
+                    <span class="flex items-center gap-1.5">
+
+                        <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+
+                        High
+
+                    </span>
+
+                    <span class="flex items-center gap-1.5">
+
+                        <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+
+                        Low
+
+                    </span>
+
+                    <span class="flex items-center gap-1.5">
+
+                        <span class="w-4 border-t-2 border-dashed border-sky-400"></span>
+
+                        20m Trend Vector
+
+                    </span>
+
+                </div>
+
+            </div>
+
+
+
+            <!-- Time in Range & Glycemic Summary Card (4 cols) -->
+
+            <div class="lg:col-span-4 bg-slate-900/90 border border-slate-800 rounded-3xl p-5 sm:p-6 flex flex-col justify-between">
+
+                <div>
+
+                    <h2 class="text-sm sm:text-base font-bold text-white">Time in Range (TIR)</h2>
+
+                    <p class="text-xs text-slate-400 mt-0.5">Distribution across logged readings</p>
+
+
+
+                    <!-- Stacked TIR Progress Bar -->
+
+                    <div class="mt-4 h-4 w-full rounded-full bg-slate-800 overflow-hidden flex">
+
+                        <div id="tir-bar-low" class="bg-rose-500 h-full transition-all duration-300" style="width: 0%"></div>
+
+                        <div id="tir-bar-target" class="bg-emerald-400 h-full transition-all duration-300" style="width: 0%"></div>
+
+                        <div id="tir-bar-high" class="bg-amber-400 h-full transition-all duration-300" style="width: 0%"></div>
+
+                    </div>
+
+
+
+                    <!-- TIR Breakdown Rows -->
+
+                    <div class="mt-4 flex flex-col gap-2.5 text-xs">
+
+                        <div class="flex items-center justify-between">
+
+                            <span class="flex items-center gap-2 text-slate-300">
+
+                                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+
+                                In Target Range
+
+                            </span>
+
+                            <span id="tir-pct-target" class="font-mono-num font-bold text-emerald-300">0%</span>
+
+                        </div>
+
+                        <div class="flex items-center justify-between">
+
+                            <span class="flex items-center gap-2 text-slate-300">
+
+                                <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+
+                                Above Range (High)
+
+                            </span>
+
+                            <span id="tir-pct-high" class="font-mono-num font-bold text-amber-300">0%</span>
+
+                        </div>
+
+                        <div class="flex items-center justify-between">
+
+                            <span class="flex items-center gap-2 text-slate-300">
+
+                                <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+
+                                Below Range (Low)
+
+                            </span>
+
+                            <span id="tir-pct-low" class="font-mono-num font-bold text-rose-400">0%</span>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+
+                <!-- Summary Metrics -->
+
+                <div class="mt-5 pt-4 border-t border-slate-800/80 grid grid-cols-2 gap-3 text-xs">
+
+                    <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-3">
+
+                        <span class="block text-[11px] text-slate-400">Mean Glucose</span>
+
+                        <span id="stat-mean-glucose" class="font-mono-num text-base font-extrabold text-white mt-0.5 block">--</span>
+
+                    </div>
+
+                    <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-3">
+
+                        <span class="block text-[11px] text-slate-400">Est. GMI (A1c)</span>
+
+                        <span id="stat-gmi" class="font-mono-num text-base font-extrabold text-sky-300 mt-0.5 block">--</span>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+
+        <!-- Recent Glucose Logbook Table -->
+
+        <section class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 sm:p-6">
+
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+
+                <div>
+
+                    <h2 class="text-sm sm:text-base font-bold text-white">Recent Glucose Logbook</h2>
+
+                    <p class="text-xs text-slate-400">Synced history of manual entries and CGM sensor packets</p>
+
+                </div>
+
+                <div class="flex items-center gap-2">
+
+                    <button type="button" id="btn-clear-all-readings" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-rose-500/20 border border-slate-700 hover:border-rose-500/40 text-xs font-semibold text-slate-300 hover:text-rose-300 flex items-center gap-1.5 transition cursor-pointer" title="Clear all logged readings to start fresh">
+
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+
+                        </svg>
+
+                        <span id="clear-all-label">Clear All</span>
+
+                    </button>
+
+                    <button type="button" id="btn-export-csv" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition cursor-pointer">
+
+                        <svg class="w-4 h-4 text-teal-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+
+                        </svg>
+
+                        <span>Export CSV</span>
+
+                    </button>
+
+                </div>
+
+            </div>
+
+
+
+            <div class="overflow-x-auto">
+
+                <table class="w-full text-left border-collapse text-xs">
+
+                    <thead>
+
+                        <tr class="border-b border-slate-800 text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
+
+                            <th class="py-2.5 px-3">Time</th>
+
+                            <th class="py-2.5 px-3">Glucose</th>
+
+                            <th class="py-2.5 px-3">Status</th>
+
+                            <th class="py-2.5 px-3">Source / Context</th>
+
+                            <th class="py-2.5 px-3">Carbs / Insulin</th>
+
+                            <th class="py-2.5 px-3 text-right">Action</th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody id="logbook-body" class="divide-y divide-slate-800/70">
+
+                        <!-- Log rows rendered dynamically -->
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+    </div>
+
+
+
+    <!-- Personal Cross-Device Sync Modal -->
+
+    <div id="device-sync-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-6 shadow-2xl">
+
+            <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+
+                <div>
+
+                    <h3 class="text-base font-bold text-white">Cross-Device Sync Key</h3>
+
+                    <p class="text-xs text-slate-400">Sync your readings, timer, and carers across your phone, tablet, and PC.</p>
+
+                </div>
+
+                <button type="button" id="btn-close-device-sync" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer">
+
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+
+                    </svg>
+
+                </button>
+
+            </div>
+
+
+
+            <div class="mt-4 flex flex-col gap-4 text-xs">
+
+                <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4">
+
+                    <span class="block text-[11px] font-semibold uppercase tracking-wider text-teal-300 mb-1">1. This Device's Sync Key</span>
+
+                    <p class="text-[11px] text-slate-400 mb-2.5">Copy this key and paste it into GlucoPulse on your other devices to keep them mirrored in real time:</p>
+
+                    <div class="flex items-center gap-2">
+
+                        <code id="modal-device-sync-key" class="flex-1 font-mono-num text-sm font-extrabold text-white bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 select-all">
+
+                            SYNC-0000-XXXX
+
+                        </code>
+
+                        <button type="button" id="btn-copy-sync-key" class="px-3.5 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold cursor-pointer">
+
+                            Copy
+
+                        </button>
+
+                    </div>
+
+                </div>
+
+
+
+                <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4">
+
+                    <span class="block text-[11px] font-semibold uppercase tracking-wider text-sky-300 mb-1">2. Link to Another Device's Key</span>
+
+                    <p class="text-[11px] text-slate-400 mb-2.5">Already using GlucoPulse on another device? Paste its Sync Key below to pull its history and stay synced:</p>
+
+                    <div class="flex items-center gap-2">
+
+                        <input id="input-pair-sync-key" type="text" placeholder="e.g. SYNC-8421-K9P2" class="flex-1 font-mono-num uppercase bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+
+                        <button type="button" id="btn-apply-sync-key" class="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold cursor-pointer">
+
+                            Connect
+
+                        </button>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+
+    <!-- CGM Bridge & 3-Carer Family Alert Configuration Modal -->
+
+    <div id="cgm-carers-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl my-auto">
+
+            <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+
+                <div>
+
+                    <h3 class="text-base sm:text-lg font-bold text-white">Link Your CGM & 3 Family Carers</h3>
+
+                    <p class="text-xs text-slate-400">Connect your sensor stream (even with no official app or login) and configure up to 3 carers.</p>
+
+                </div>
+
+                <button type="button" id="btn-close-cgm-carers" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer">
+
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+
+                    </svg>
+
+                </button>
+
+            </div>
+
+
+
+            <div class="mt-4 flex flex-col gap-5 max-h-[75vh] overflow-y-auto pr-1">
+
+                <!-- Section 1: Step-by-Step CGM Linking Guide + Bridge Connection -->
+
+                <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-4">
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-teal-300">1. How to Link Your CGM Sensor</h4>
+
+                        <button type="button" id="btn-sync-ns-now" class="px-2.5 py-1 rounded-lg bg-teal-500/20 hover:bg-teal-500/30 text-teal-300 text-[11px] font-semibold cursor-pointer">
+
+                            Sync Bridge Now
+
+                        </button>
+
+                    </div>
+
+
+
+                    <!-- Interactive CGM Brand Guide Tabs -->
+
+                    <div class="flex flex-wrap gap-1.5 mb-2.5 text-[11px]">
+
+                        <button type="button" data-cgm-guide="nologin" class="cgm-guide-tab px-2.5 py-1 rounded-lg bg-teal-500 text-slate-950 font-bold cursor-pointer">Sensor Only (No App / No Login)</button>
+
+                        <button type="button" data-cgm-guide="dexcom" class="cgm-guide-tab px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-semibold cursor-pointer">Dexcom G6 / G7</button>
+
+                        <button type="button" data-cgm-guide="libre" class="cgm-guide-tab px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-semibold cursor-pointer">FreeStyle Libre 2 / 3</button>
+
+                        <button type="button" data-cgm-guide="medtronic" class="cgm-guide-tab px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-semibold cursor-pointer">Medtronic / xDrip+</button>
+
+                    </div>
+
+
+
+                    <div id="cgm-guide-box" class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 text-[11px] text-slate-300 leading-relaxed mb-3">
+
+                        <strong>Have Only the Sensor (No Official App & No Login)?</strong><br>
+
+                        Web browsers cannot pair directly with raw medical Bluetooth sensors on their own, so you use a <strong>free zero-login Bluetooth reader app</strong> on your phone to talk straight to the sensor:<br>
+
+                        • <strong>Android:</strong> Install <strong>Juggluco</strong> (for Libre 2/3) or <strong>xDrip+</strong> (for Dexcom G6/G7 & Libre) — scan the sensor or enter the 4-digit code printed on the sensor applicator. <strong>No Dexcom/Abbott account or login needed.</strong><br>
+
+                        • <strong>iPhone:</strong> Install <strong>Shuggah</strong> or <strong>xDrip4iOS</strong> — pairs directly with the sensor via Bluetooth with no login.<br>
+
+                        • Enable the app's Nightscout/web output and paste it below so GlucoPulse receives every reading automatically.
+
+                    </div>
+
+
+
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 text-xs">
+
+                        <div class="sm:col-span-8">
+
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nightscout / CGM Bridge URL</label>
+
+                            <input id="input-ns-url" type="url" placeholder="https://your-site.herokuapp.com" class="w-full font-mono-num bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+
+                        </div>
+
+                        <div class="sm:col-span-4">
+
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">API Token (Optional)</label>
+
+                            <input id="input-ns-token" type="password" placeholder="token-..." class="w-full font-mono-num bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+
+                        </div>
+
+                    </div>
+
+                    <p id="ns-sync-feedback" class="hidden text-[11px] font-mono-num text-teal-300 mt-2"></p>
+
+                </div>
+
+
+
+                <!-- Section 2: 3 Designated Family Members / Carers -->
+
+                <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-4">
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-purple-300">2. Designated Family Members & Carers (Up to 3)</h4>
+
+                        <button type="button" id="btn-test-carer-dispatch" class="px-2.5 py-1 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 text-[11px] font-semibold cursor-pointer">
+
+                            Test Carer Alerts
+
+                        </button>
+
+                    </div>
+
+                    <p class="text-[11px] text-slate-400 mb-3">
+
+                        When an alarm triggers, carers receive instant mobile push notifications via <code class="text-purple-300">ntfy.sh</code>, 1-tap emergency SMS links, and live cloud alerts when connected to Firebase.
+
+                    </p>
+
+
+
+                    <div id="carers-form-list" class="flex flex-col gap-3">
+
+                        <!-- 3 Carer Slots rendered dynamically -->
+
+                    </div>
+
+                </div>
+
+
+
+                <!-- Section 3: Carer Live Follow Mode (For Family Member Devices) -->
+
+                <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-4">
+
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-sky-300 mb-1.5">3. Carer Follow Mode (For Family Phones)</h4>
+
+                    <p class="text-[11px] text-slate-400 mb-2.5">
+
+                        When Firebase cloud sync is active, carers can enter your Care Circle Code (<strong id="modal-circle-code" class="text-purple-300 font-mono-num">GP-0000</strong>) to watch your live glucose curve and receive audible alarms automatically.
+
+                    </p>
+
+                    <div class="flex items-center gap-2">
+
+                        <input id="input-follow-code" type="text" maxlength="10" placeholder="Enter Code e.g. GP-4821" class="font-mono-num uppercase bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white w-44" />
+
+                        <button type="button" id="btn-start-follow" class="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs cursor-pointer">
+
+                            Follow Live
+
+                        </button>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+
+            <div class="flex items-center justify-end gap-2 mt-4 pt-3 border-t border-slate-800">
+
+                <button type="button" id="btn-save-cgm-carers" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-teal-400 to-purple-400 text-slate-950 font-extrabold text-xs uppercase tracking-wider cursor-pointer">
+
+                    Save CGM & Carer Settings
+
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+
+    <!-- Alarm Thresholds & Range Customization Modal -->
+
+    <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-6 shadow-2xl">
+
+            <div class="flex items-center justify-between mb-4">
+
+                <h3 class="text-base font-bold text-white">Alarm Thresholds & Target Range</h3>
+
+                <button type="button" id="btn-close-settings" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer">
+
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+
+                    </svg>
+
+                </button>
+
+            </div>
+
+
+
+            <form id="settings-form" class="flex flex-col gap-3.5 text-xs">
+
+                <div class="grid grid-cols-2 gap-3">
+
+                    <div>
+
+                        <label class="block font-semibold text-rose-300 mb-1">Urgent Low (<span class="settings-unit">mmol/L</span>)</label>
+
+                        <input id="set-urgent-low" type="number" step="0.1" required class="w-full font-mono-num bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+
+                    </div>
+
+                    <div>
+
+                        <label class="block font-semibold text-rose-200 mb-1">Low Alert (<span class="settings-unit">mmol/L</span>)</label>
+
+                        <input id="set-low" type="number" step="0.1" required class="w-full font-mono-num bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+
+                    </div>
+
+                </div>
+
+
+
+                <div class="grid grid-cols-2 gap-3">
+
+                    <div>
+
+                        <label class="block font-semibold text-amber-200 mb-1">High Alert (<span class="settings-unit">mmol/L</span>)</label>
+
+                        <input id="set-high" type="number" step="0.1" required class="w-full font-mono-num bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+
+                    </div>
+
+                    <div>
+
+                        <label class="block font-semibold text-amber-400 mb-1">Urgent High (<span class="settings-unit">mmol/L</span>)</label>
+
+                        <input id="set-urgent-high" type="number" step="0.1" required class="w-full font-mono-num bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+
+                    </div>
+
+                </div>
+
+
+
+                <div>
+
+                    <label class="block font-semibold text-sky-300 mb-1">
+
+                        Rapid Trend Rate Alert (<span class="settings-unit">mmol/L</span> per minute)
+
+                    </label>
+
+                    <input id="set-rate-limit" type="number" step="0.01" required class="w-full font-mono-num bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+
+                    <p class="text-[11px] text-slate-400 mt-1">
+
+                        Triggers a Trend Alarm if glucose rises or drops faster than this velocity (default: 0.11 mmol/L/min or 2.0 mg/dL/min).
+
+                    </p>
+
+                </div>
+
+
+
+                <div class="flex items-center justify-end gap-2 mt-3 pt-3 border-t border-slate-800">
+
+                    <button type="button" id="btn-reset-defaults" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold cursor-pointer">
+
+                        Reset Defaults
+
+                    </button>
+
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-teal-400 hover:bg-teal-300 text-slate-950 font-bold cursor-pointer">
+
+                        Save Thresholds
+
+                    </button>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+
+
+    <script type="module">
+
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+
+        import { getAuth, signInWithCustomToken, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+
+
+        // ==========================================
+
+        // PASTE YOUR FIREBASE CONFIG HERE FOR CROSS-DEVICE SYNC
+
+        // ==========================================
+
+        const MANUAL_FIREBASE_CONFIG = {
+
+            apiKey: "PASTE_YOUR_API_KEY_HERE",
+
+            authDomain: "PASTE_YOUR_AUTH_DOMAIN_HERE",
+
+            projectId: "PASTE_YOUR_PROJECT_ID_HERE",
+
+            storageBucket: "PASTE_YOUR_STORAGE_BUCKET_HERE",
+
+            messagingSenderId: "PASTE_YOUR_MESSAGING_SENDER_ID_HERE",
+
+            appId: "PASTE_YOUR_APP_ID_HERE"
+
+        };
+
+
+
+        // ==========================================
+
+        // 0. PWA SERVICE WORKER & INSTALL PROMPT
+
+        // ==========================================
+
+        if ('serviceWorker' in navigator) {
+
+            window.addEventListener('load', () => {
+
+                navigator.serviceWorker.register('./sw.js').catch(() => {});
+
+            });
+
+        }
+
+
+
+        let deferredInstallPrompt = null;
+
+        const btnInstallPwa = document.getElementById('btn-install-pwa');
+
+
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+
+            e.preventDefault();
+
+            deferredInstallPrompt = e;
+
+            btnInstallPwa.classList.remove('hidden');
+
+        });
+
+
+
+        btnInstallPwa.addEventListener('click', async () => {
+
+            if (!deferredInstallPrompt) return;
+
+            deferredInstallPrompt.prompt();
+
+            await deferredInstallPrompt.userChoice;
+
+            deferredInstallPrompt = null;
+
+            btnInstallPwa.classList.add('hidden');
+
+        });
+
+
+
+        // ==========================================
+
+        // 1. STORAGE (CROSS-DEVICE CLOUD + LOCALSTORAGE)
+
+        // ==========================================
+
+        const MMOL_TO_MGDL = 18.0182;
+
+        const LOCAL_STORAGE_KEY = 'glucopulse_pwa_state_v2';
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'glucopulse-pwa';
+
+
+
+        const hasManualFirebase =
+
+            MANUAL_FIREBASE_CONFIG.apiKey &&
+
+            !MANUAL_FIREBASE_CONFIG.apiKey.startsWith('PASTE_YOUR_') &&
+
+            MANUAL_FIREBASE_CONFIG.projectId &&
+
+            !MANUAL_FIREBASE_CONFIG.projectId.startsWith('PASTE_YOUR_');
+
+
+
+        const firebaseConfig = hasManualFirebase
+
+            ? MANUAL_FIREBASE_CONFIG
+
+            : (typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null);
+
+
+
+        let db = null;
+
+        let auth = null;
+
+        let currentUser = null;
+
+        let vaultUnsubscribe = null;
+
+        let wakeLockSentinel = null;
+
+        let chartPointsCache = [];
+
+
+
+        function generateDeviceSyncKey() {
+
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+            let suffix = '';
+
+            for (let i = 0; i < 4; i++) suffix += chars[Math.floor(Math.random() * chars.length)];
+
+            return `SYNC-${Math.floor(1000 + Math.random() * 9000)}-${suffix}`;
+
+        }
+
+
+
+        const state = {
+
+            deviceSyncKey: generateDeviceSyncKey(),
+
+            unit: 'mmol', // 'mmol' | 'mgdl'
+
+            audioEnabled: true,
+
+            chartHours: 12,
+
+            thresholds: {
+
+                urgentLow: 3.0,   // ~54 mg/dL
+
+                low: 3.9,         // ~70 mg/dL
+
+                high: 10.0,       // ~180 mg/dL
+
+                urgentHigh: 13.9, // ~250 mg/dL
+
+                rateLimit: 0.11   // ~2.0 mg/dL per min
+
+            },
+
+            reminder: {
+
+                active: true,
+
+                intervalMinutes: 120,
+
+                nextReminderAt: Date.now() + 120 * 60 * 1000,
+
+                alarmFiredForTarget: false
+
+            },
+
+            cgm: {
+
+                nightscoutUrl: '',
+
+                apiToken: '',
+
+                simActive: false,
+
+                simTimer: null,
+
+                pollTimer: null
+
+            },
+
+            careCircleCode: 'GP-' + Math.floor(1000 + Math.random() * 9000),
+
+            followCode: null,
+
+            followUnsubscribe: null,
+
+            carers: [
+
+                { name: '', phone: '', ntfyTopic: '', rule: 'ALL' },
+
+                { name: '', phone: '', ntfyTopic: '', rule: 'URGENT_ONLY' },
+
+                { name: '', phone: '', ntfyTopic: '', rule: 'URGENT_ONLY' }
+
+            ],
+
+            activeAlarm: null,
+
+            readings: []
+
+        };
+
+
+
+        function persistToLocalDevice() {
+
+            try {
+
+                const payload = {
+
+                    deviceSyncKey: state.deviceSyncKey,
+
+                    unit: state.unit,
+
+                    thresholds: state.thresholds,
+
+                    careCircleCode: state.careCircleCode,
+
+                    carers: state.carers,
+
+                    cgm: {
+
+                        nightscoutUrl: state.cgm.nightscoutUrl,
+
+                        apiToken: state.cgm.apiToken
+
+                    },
+
+                    reminder: {
+
+                        active: state.reminder.active,
+
+                        intervalMinutes: state.reminder.intervalMinutes,
+
+                        nextReminderAt: state.reminder.nextReminderAt
+
+                    },
+
+                    readings: state.readings
+
+                };
+
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(payload));
+
+            } catch (e) {}
+
+        }
+
+
+
+        function hydrateFromLocalDevice() {
+
+            try {
+
+                const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+
+                if (!raw) return false;
+
+                const data = JSON.parse(raw);
+
+                if (data.deviceSyncKey) state.deviceSyncKey = data.deviceSyncKey;
+
+                if (data.unit) state.unit = data.unit;
+
+                if (data.thresholds) state.thresholds = { ...state.thresholds, ...data.thresholds };
+
+                if (data.careCircleCode) state.careCircleCode = data.careCircleCode;
+
+                if (Array.isArray(data.carers) && data.carers.length === 3) state.carers = data.carers;
+
+                if (data.cgm) {
+
+                    state.cgm.nightscoutUrl = data.cgm.nightscoutUrl || '';
+
+                    state.cgm.apiToken = data.cgm.apiToken || '';
+
+                }
+
+                if (data.reminder) {
+
+                    state.reminder.active = data.reminder.active ?? true;
+
+                    state.reminder.intervalMinutes = data.reminder.intervalMinutes || 120;
+
+                    if (data.reminder.nextReminderAt) {
+
+                        state.reminder.nextReminderAt = Number(data.reminder.nextReminderAt);
+
+                    }
+
+                }
+
+                if (Array.isArray(data.readings)) {
+
+                    state.readings = data.readings;
+
+                }
+
+                return true;
+
+            } catch (e) {
+
+                return false;
+
+            }
+
+        }
+
+
+
+        function showToast(msg) {
+
+            const toast = document.getElementById('app-toast');
+
+            const text = document.getElementById('app-toast-text');
+
+            if (!toast || !text) return;
+
+            text.textContent = msg;
+
+            toast.classList.remove('hidden');
+
+            clearTimeout(toast._timer);
+
+            toast._timer = setTimeout(() => toast.classList.add('hidden'), 3200);
+
+        }
+
+
+
+        function updateSyncBadge(text, isConnected = true) {
+
+            const dot = document.getElementById('sync-status-dot');
+
+            const label = document.getElementById('sync-status-text');
+
+            if (!dot || !label) return;
+
+            dot.className = isConnected
+
+                ? 'w-2 h-2 rounded-full bg-emerald-400 shrink-0 shadow-[0_0_8px_#34d399]'
+
+                : 'w-2 h-2 rounded-full bg-teal-400 shrink-0 shadow-[0_0_8px_#2dd4bf]';
+
+            label.textContent = text;
+
+        }
+
+
+
+        async function syncVaultToCloud() {
+
+            persistToLocalDevice();
+
+            if (!db || !currentUser || state.followCode) return;
+
+            try {
+
+                const vaultRef = doc(db, 'artifacts', appId, 'public', 'data', 'sync_vaults', state.deviceSyncKey);
+
+                await setDoc(vaultRef, {
+
+                    updatedAt: Date.now(),
+
+                    unit: state.unit,
+
+                    thresholds: state.thresholds,
+
+                    careCircleCode: state.careCircleCode,
+
+                    carers: state.carers,
+
+                    cgm: {
+
+                        nightscoutUrl: state.cgm.nightscoutUrl,
+
+                        apiToken: state.cgm.apiToken
+
+                    },
+
+                    reminder: {
+
+                        active: state.reminder.active,
+
+                        intervalMinutes: state.reminder.intervalMinutes,
+
+                        nextReminderAt: state.reminder.nextReminderAt
+
+                    },
+
+                    readings: state.readings.slice(-150)
+
+                }, { merge: true });
+
+                await publishCareCircleSnapshot();
+
+            } catch (err) {
+
+                console.error('Vault sync error:', err);
+
+            }
+
+        }
+
+
+
+        function attachCloudVaultListener() {
+
+            if (!db || !currentUser || state.followCode) return;
+
+            if (vaultUnsubscribe) {
+
+                vaultUnsubscribe();
+
+                vaultUnsubscribe = null;
+
+            }
+
+
+
+            const vaultRef = doc(db, 'artifacts', appId, 'public', 'data', 'sync_vaults', state.deviceSyncKey);
+
+            let isFirstSnap = true;
+
+
+
+            vaultUnsubscribe = onSnapshot(
+
+                vaultRef,
+
+                async (snap) => {
+
+                    if (!snap.exists()) {
+
+                        if (isFirstSnap) {
+
+                            isFirstSnap = false;
+
+                            await syncVaultToCloud();
+
+                        }
+
+                        return;
+
+                    }
+
+                    isFirstSnap = false;
+
+                    const data = snap.data();
+
+
+
+                    if (data.unit && data.unit !== state.unit) {
+
+                        state.unit = data.unit;
+
+                        applyUnitUI(state.unit, false);
+
+                    }
+
+                    if (data.thresholds) state.thresholds = { ...state.thresholds, ...data.thresholds };
+
+                    if (data.careCircleCode) state.careCircleCode = data.careCircleCode;
+
+                    if (Array.isArray(data.carers) && data.carers.length === 3) state.carers = data.carers;
+
+                    if (data.cgm) {
+
+                        state.cgm.nightscoutUrl = data.cgm.nightscoutUrl || '';
+
+                        state.cgm.apiToken = data.cgm.apiToken || '';
+
+                    }
+
+                    if (data.reminder) {
+
+                        state.reminder.active = data.reminder.active ?? true;
+
+                        state.reminder.intervalMinutes = data.reminder.intervalMinutes || 120;
+
+                        if (data.reminder.nextReminderAt && data.reminder.nextReminderAt !== state.reminder.nextReminderAt) {
+
+                            state.reminder.nextReminderAt = Number(data.reminder.nextReminderAt);
+
+                            state.reminder.alarmFiredForTarget = false;
+
+                        }
+
+                    }
+
+                    if (Array.isArray(data.readings)) {
+
+                        state.readings = data.readings;
+
+                    }
+
+
+
+                    persistToLocalDevice();
+
+                    updateCgmAndCarerBadges();
+
+                    updateReminderUI();
+
+                    renderAll();
+
+                },
+
+                (err) => {
+
+                    console.error('Vault listener error:', err);
+
+                    updateSyncBadge('Sync Interrupted — Saved Locally', false);
+
+                }
+
+            );
+
+        }
+
+
+
+        async function publishCareCircleSnapshot(activeAlert = null) {
+
+            if (!db || !currentUser || state.followCode) return;
+
+            try {
+
+                const analysis = analyzeReadings();
+
+                const circleRef = doc(db, 'artifacts', appId, 'public', 'data', 'care_circles', state.careCircleCode);
+
+                await setDoc(circleRef, {
+
+                    ownerUid: currentUser.uid,
+
+                    updatedAt: Date.now(),
+
+                    unit: state.unit,
+
+                    thresholds: state.thresholds,
+
+                    latestReading: analysis ? analysis.latest : null,
+
+                    arrow: analysis ? analysis.arrow : '—',
+
+                    trendLabel: analysis ? analysis.trendLabel : 'No trend yet',
+
+                    recentReadings: state.readings.slice(-18),
+
+                    activeAlert: activeAlert
+
+                }, { merge: true });
+
+            } catch (err) {
+
+                console.error('Care circle publish error:', err);
+
+            }
+
+        }
+
+
+
+        async function notifyDesignatedCarers(alertType, headlineText) {
+
+            const activeCarers = state.carers.filter(c => c.name.trim() || c.phone.trim() || c.ntfyTopic.trim());
+
+            const escalationBar = document.getElementById('carer-escalation-bar');
+
+            const smsContainer = document.getElementById('carer-sms-buttons');
+
+            const pushStatus = document.getElementById('carer-push-status');
+
+
+
+            await publishCareCircleSnapshot({
+
+                type: alertType,
+
+                title: headlineText,
+
+                timestamp: Date.now()
+
+            });
+
+
+
+            if (activeCarers.length === 0) {
+
+                escalationBar.classList.add('hidden');
+
+                return;
+
+            }
+
+
+
+            const isUrgent = alertType === 'URGENT_LOW' || alertType === 'LOW' || alertType === 'TREND_DROP';
+
+            const eligibleCarers = activeCarers.filter(c => c.rule === 'ALL' || isUrgent);
+
+
+
+            if (eligibleCarers.length === 0) {
+
+                escalationBar.classList.add('hidden');
+
+                return;
+
+            }
+
+
+
+            escalationBar.classList.remove('hidden');
+
+            smsContainer.innerHTML = '';
+
+            let pushCount = 0;
+
+
+
+            for (const carer of eligibleCarers) {
+
+                const label = carer.name.trim() || 'Carer';
+
+                const messageBody = `GlucoPulse T1D Alert for ${label}: ${headlineText}. Please check in.`;
+
+
+
+                if (carer.ntfyTopic && carer.ntfyTopic.trim()) {
+
+                    const topic = carer.ntfyTopic.trim().replace(/^https?:\/\/ntfy\.sh\//, '');
+
+                    pushCount++;
+
+                    fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
+
+                        method: 'POST',
+
+                        headers: {
+
+                            'Title': `GlucoPulse Alert: ${alertType}`,
+
+                            'Priority': isUrgent ? 'urgent' : 'high',
+
+                            'Tags': isUrgent ? 'rotating_light,drop_of_blood' : 'warning'
+
+                        },
+
+                        body: messageBody
+
+                    }).catch(() => {});
+
+                }
+
+
+
+                if (carer.phone && carer.phone.trim()) {
+
+                    const cleanPhone = carer.phone.trim().replace(/[^\d+]/g, '');
+
+                    const smsLink = document.createElement('a');
+
+                    smsLink.href = `sms:${cleanPhone}?body=${encodeURIComponent(messageBody)}`;
+
+                    smsLink.className = 'px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-white text-[11px] font-bold flex items-center gap-1 transition';
+
+                    smsLink.textContent = `SMS ${label}`;
+
+                    smsContainer.appendChild(smsLink);
+
+                }
+
+            }
+
+
+
+            pushStatus.textContent = pushCount > 0
+
+                ? `Push sent to ${pushCount} carer(s)`
+
+                : `Alert Ready (${eligibleCarers.length} carer${eligibleCarers.length === 1 ? '' : 's'})`;
+
+        }
+
+
+
+        // ==========================================
+
+        // 2. UNIT FORMATTING HELPERS
+
+        // ==========================================
+
+        function formatGlucose(mmolVal, unit = state.unit) {
+
+            if (unit === 'mgdl') {
+
+                return Math.round(mmolVal * MMOL_TO_MGDL).toString();
+
+            }
+
+            return Number(mmolVal).toFixed(1);
+
+        }
+
+
+
+        function formatRate(mmolPerMin, unit = state.unit) {
+
+            const sign = mmolPerMin > 0.005 ? '+' : '';
+
+            if (unit === 'mgdl') {
+
+                return `${sign}${(mmolPerMin * MMOL_TO_MGDL).toFixed(1)} mg/dL/m`;
+
+            }
+
+            return `${sign}${mmolPerMin.toFixed(2)} mmol/m`;
+
+        }
+
+
+
+        function toInternalMmol(displayVal, unit = state.unit) {
+
+            const num = parseFloat(displayVal);
+
+            if (isNaN(num)) return 0;
+
+            return unit === 'mgdl' ? num / MMOL_TO_MGDL : num;
+
+        }
+
+
+
+        function toDisplayNum(mmolVal, unit = state.unit) {
+
+            return unit === 'mgdl'
+
+                ? Math.round(mmolVal * MMOL_TO_MGDL)
+
+                : Number(Number(mmolVal).toFixed(1));
+
+        }
+
+
+
+        // ==========================================
+
+        // 3. CLINICAL AUDIO ALARM ENGINE (Tone.js)
+
+        // ==========================================
+
+        const AlarmAudio = {
+
+            initialized: false,
+
+            synth: null,
+
+            repeatTimer: null,
+
+
+
+            async init() {
+
+                if (this.initialized || typeof Tone === 'undefined') return;
+
+                try {
+
+                    await Tone.start();
+
+                    this.synth = new Tone.PolySynth(Tone.Synth, {
+
+                        oscillator: { type: 'triangle' },
+
+                        envelope: { attack: 0.01, decay: 0.18, sustain: 0.15, release: 0.25 }
+
+                    }).toDestination();
+
+                    this.synth.volume.value = -8;
+
+                    this.initialized = true;
+
+                } catch (e) {}
+
+            },
+
+
+
+            stopLoop() {
+
+                if (this.repeatTimer) {
+
+                    clearInterval(this.repeatTimer);
+
+                    this.repeatTimer = null;
+
+                }
+
+            },
+
+
+
+            async triggerPattern(type) {
+
+                this.stopLoop();
+
+                if (!state.audioEnabled) return;
+
+                await this.init();
+
+                if (!this.initialized) return;
+
+
+
+                const playOnce = () => {
+
+                    if (!state.audioEnabled || !this.synth) return;
+
+                    try {
+
+                        const now = Tone.now();
+
+                        if (type === 'URGENT_LOW' || type === 'LOW') {
+
+                            this.synth.triggerAttackRelease('A5', '16n', now);
+
+                            this.synth.triggerAttackRelease('E5', '16n', now + 0.16);
+
+                            this.synth.triggerAttackRelease('A5', '16n', now + 0.36);
+
+                            this.synth.triggerAttackRelease('E5', '8n', now + 0.52);
+
+                        } else if (type === 'HIGH' || type === 'URGENT_HIGH') {
+
+                            this.synth.triggerAttackRelease('D5', '16n', now);
+
+                            this.synth.triggerAttackRelease('A5', '8n', now + 0.18);
+
+                        } else if (type === 'TREND_DROP' || type === 'TREND_RISE') {
+
+                            this.synth.triggerAttackRelease('F5', '32n', now);
+
+                            this.synth.triggerAttackRelease('G5', '32n', now + 0.12);
+
+                            this.synth.triggerAttackRelease('B5', '16n', now + 0.24);
+
+                        } else if (type === 'REMINDER') {
+
+                            this.synth.triggerAttackRelease(['C5', 'E5', 'G5'], '8n', now);
+
+                            this.synth.triggerAttackRelease(['G5', 'B5', 'D6'], '4n', now + 0.22);
+
+                        }
+
+                    } catch (e) {}
+
+                };
+
+
+
+                playOnce();
+
+                this.repeatTimer = setInterval(playOnce, type !== 'REMINDER' ? 6000 : 12000);
+
+            }
+
+        };
+
+
+
+        // ==========================================
+
+        // 4. TREND & ALARM ANALYSIS ENGINE
+
+        // ==========================================
+
+        function analyzeReadings() {
+
+            state.readings.sort((a, b) => a.timestamp - b.timestamp);
+
+            const len = state.readings.length;
+
+            if (len === 0) return null;
+
+
+
+            const latest = state.readings[len - 1];
+
+            let ratePerMin = 0;
+
+
+
+            if (len >= 2) {
+
+                const prev = state.readings[len - 2];
+
+                const diffMins = (latest.timestamp - prev.timestamp) / 60000;
+
+                if (diffMins > 0 && diffMins <= 75) {
+
+                    ratePerMin = (latest.mmol - prev.mmol) / diffMins;
+
+                }
+
+            }
+
+
+
+            let arrow = '→';
+
+            let trendLabel = 'Steady';
+
+            if (len === 1) {
+
+                arrow = '•';
+
+                trendLabel = 'Baseline Logged';
+
+            } else if (ratePerMin >= state.thresholds.rateLimit) {
+
+                arrow = '⇈';
+
+                trendLabel = 'Rising Rapidly';
+
+            } else if (ratePerMin >= 0.055) {
+
+                arrow = '↗';
+
+                trendLabel = 'Rising';
+
+            } else if (ratePerMin <= -state.thresholds.rateLimit) {
+
+                arrow = '⇊';
+
+                trendLabel = 'Falling Rapidly';
+
+            } else if (ratePerMin <= -0.055) {
+
+                arrow = '↘';
+
+                trendLabel = 'Falling';
+
+            }
+
+
+
+            const forecastMmol = Math.max(1.5, Math.min(30, latest.mmol + ratePerMin * 20));
+
+            const t = state.thresholds;
+
+            let alertType = 'NORMAL';
+
+
+
+            if (latest.mmol <= t.urgentLow) {
+
+                alertType = 'URGENT_LOW';
+
+            } else if (latest.mmol < t.low) {
+
+                alertType = 'LOW';
+
+            } else if (ratePerMin <= -t.rateLimit || (forecastMmol < t.low && ratePerMin < -0.045)) {
+
+                alertType = 'TREND_DROP';
+
+            } else if (latest.mmol >= t.urgentHigh) {
+
+                alertType = 'URGENT_HIGH';
+
+            } else if (latest.mmol > t.high) {
+
+                alertType = 'HIGH';
+
+            } else if (ratePerMin >= t.rateLimit) {
+
+                alertType = 'TREND_RISE';
+
+            }
+
+
+
+            return {
+
+                latest,
+
+                ratePerMin,
+
+                arrow,
+
+                trendLabel,
+
+                forecastMmol,
+
+                alertType
+
+            };
+
+        }
+
+
+
+        function fireAlarmBanner(type, customDetails = null) {
+
+            const banner = document.getElementById('active-alarm-banner');
+
+            const badge = document.getElementById('alarm-badge');
+
+            const title = document.getElementById('alarm-title');
+
+            const guidance = document.getElementById('alarm-guidance');
+
+            const timeEl = document.getElementById('alarm-time');
+
+            const snoozeBtn = document.getElementById('btn-snooze-reminder');
+
+
+
+            banner.classList.remove('hidden', 'bg-rose-600', 'border-rose-400', 'bg-amber-600', 'border-amber-400', 'bg-sky-600', 'border-sky-400', 'animate-alarm');
+
+            snoozeBtn.classList.add('hidden');
+
+
+
+            timeEl.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+            const unitStr = state.unit === 'mgdl' ? 'mg/dL' : 'mmol/L';
+
+
+
+            const configs = {
+
+                URGENT_LOW: {
+
+                    bg: ['bg-rose-600', 'border-rose-400', 'animate-alarm'],
+
+                    badge: 'URGENT HYPO ALARM',
+
+                    title: customDetails || `Urgent Low Blood Glucose (${formatGlucose(state.thresholds.urgentLow)} ${unitStr} or below)`,
+
+                    guidance: 'Treat immediately with 15–20g fast-acting glucose (juice, glucose tablets) and recheck in 15 minutes.'
+
+                },
+
+                LOW: {
+
+                    bg: ['bg-rose-600', 'border-rose-400', 'animate-alarm'],
+
+                    badge: 'LOW GLUCOSE ALARM',
+
+                    title: customDetails || `Blood Glucose Below Target (${formatGlucose(state.thresholds.low)} ${unitStr})`,
+
+                    guidance: 'Consider fast-acting carbs if active insulin is on board or before physical activity.'
+
+                },
+
+                TREND_DROP: {
+
+                    bg: ['bg-amber-600', 'border-amber-300', 'animate-alarm'],
+
+                    badge: 'RAPID DROP TREND ALARM',
+
+                    title: customDetails || 'Blood Glucose Falling Rapidly',
+
+                    guidance: 'Downward velocity indicates a potential low within 20 minutes. Monitor closely or consider a preventative snack.'
+
+                },
+
+                URGENT_HIGH: {
+
+                    bg: ['bg-amber-600', 'border-amber-300'],
+
+                    badge: 'URGENT HIGH ALARM',
+
+                    title: customDetails || `Urgent High Blood Glucose (${formatGlucose(state.thresholds.urgentHigh)} ${unitStr}+)`,
+
+                    guidance: 'Check hydration, verify infusion site/pen delivery, and check ketones if levels remain elevated.'
+
+                },
+
+                HIGH: {
+
+                    bg: ['bg-amber-600', 'border-amber-300'],
+
+                    badge: 'HIGH GLUCOSE ALARM',
+
+                    title: customDetails || `Blood Glucose Above Target (${formatGlucose(state.thresholds.high)} ${unitStr}+)`,
+
+                    guidance: 'Review recent carbs and active insulin on board before making any correction.'
+
+                },
+
+                TREND_RISE: {
+
+                    bg: ['bg-amber-600', 'border-amber-300'],
+
+                    badge: 'RAPID RISE TREND ALARM',
+
+                    title: customDetails || 'Blood Glucose Rising Rapidly',
+
+                    guidance: 'Upward spike detected. Check meal timing or bolus coverage.'
+
+                },
+
+                REMINDER: {
+
+                    bg: ['bg-sky-600', 'border-sky-300'],
+
+                    badge: 'SCHEDULED CHECK-IN REMINDER',
+
+                    title: 'Time to Check & Log Blood Sugar',
+
+                    guidance: 'Your scheduled check-in interval has elapsed. Enter a reading below to keep your trend curve updated.'
+
+                }
+
+            };
+
+
+
+            const cfg = configs[type] || configs.REMINDER;
+
+            banner.classList.add(...cfg.bg);
+
+            badge.textContent = cfg.badge;
+
+            title.textContent = cfg.title;
+
+            guidance.textContent = cfg.guidance;
+
+
+
+            if (type === 'REMINDER') {
+
+                snoozeBtn.classList.remove('hidden');
+
+            }
+
+
+
+            state.activeAlarm = type;
+
+            AlarmAudio.triggerPattern(type);
+
+            notifyDesignatedCarers(type, cfg.title);
+
+
+
+            if ('Notification' in window && Notification.permission === 'granted') {
+
+                try {
+
+                    new Notification(`GlucoPulse: ${cfg.badge}`, { body: cfg.title });
+
+                } catch (e) {}
+
+            }
+
+        }
+
+
+
+        function dismissAlarmBanner() {
+
+            const banner = document.getElementById('active-alarm-banner');
+
+            banner.classList.add('hidden');
+
+            state.activeAlarm = null;
+
+            AlarmAudio.stopLoop();
+
+            publishCareCircleSnapshot(null);
+
+        }
+
+
+
+        // ==========================================
+
+        // 5. DASHBOARD, CHART & LOGBOOK RENDERERS
+
+        // ==========================================
+
+        function renderAll() {
+
+            renderHeroCard();
+
+            renderChart();
+
+            renderTirAndStats();
+
+            renderLogbook();
+
+        }
+
+
+
+        function renderHeroCard() {
+
+            const analysis = analyzeReadings();
+
+            const unitStr = state.unit === 'mgdl' ? 'mg/dL' : 'mmol/L';
+
+            document.getElementById('hero-glucose-unit').textContent = unitStr;
+
+            document.getElementById('hero-target-range').textContent =
+
+                `${formatGlucose(state.thresholds.low)} – ${formatGlucose(state.thresholds.high)} ${unitStr}`;
+
+
+
+            const pill = document.getElementById('status-pill');
+
+            const arrowEl = document.getElementById('hero-trend-arrow');
+
+            const forecastEl = document.getElementById('hero-forecast');
+
+
+
+            if (!analysis) {
+
+                document.getElementById('hero-glucose-val').textContent = '--';
+
+                pill.textContent = 'READY · NO READINGS';
+
+                pill.className = 'px-2.5 py-1 rounded-full text-xs font-bold tracking-wide bg-slate-800 text-slate-300 border border-slate-700';
+
+                document.getElementById('last-reading-age').textContent = 'Awaiting first check';
+
+                arrowEl.textContent = '—';
+
+                arrowEl.className = 'text-2xl font-bold text-slate-400 leading-none';
+
+                document.getElementById('hero-trend-label').textContent = 'No trend yet';
+
+                document.getElementById('hero-trend-rate').textContent = 'Log 2+ readings';
+
+                forecastEl.textContent = '--';
+
+                forecastEl.className = 'font-mono-num font-bold text-slate-300';
+
+                return;
+
+            }
+
+
+
+            const { latest, ratePerMin, arrow, trendLabel, forecastMmol, alertType } = analysis;
+
+            document.getElementById('hero-glucose-val').textContent = formatGlucose(latest.mmol);
+
+            arrowEl.textContent = arrow;
+
+            arrowEl.className = 'text-2xl font-bold text-teal-300 leading-none';
+
+            document.getElementById('hero-trend-label').textContent = trendLabel;
+
+            document.getElementById('hero-trend-rate').textContent = state.readings.length > 1 ? formatRate(ratePerMin) : 'Need 2nd reading';
+
+            forecastEl.textContent = `${formatGlucose(forecastMmol)} ${unitStr}`;
+
+            forecastEl.className = 'font-mono-num font-bold text-teal-300';
+
+
+
+            const ageMins = Math.max(0, Math.round((Date.now() - latest.timestamp) / 60000));
+
+            document.getElementById('last-reading-age').textContent =
+
+                ageMins === 0 ? 'Just now' : ageMins < 60 ? `${ageMins}m ago` : `${Math.floor(ageMins / 60)}h ${ageMins % 60}m ago`;
+
+
+
+            if (alertType === 'URGENT_LOW' || alertType === 'LOW') {
+
+                pill.textContent = alertType === 'URGENT_LOW' ? 'URGENT LOW' : 'BELOW TARGET';
+
+                pill.className = 'px-2.5 py-1 rounded-full text-xs font-bold tracking-wide bg-rose-500/20 text-rose-300 border border-rose-500/40';
+
+            } else if (alertType === 'URGENT_HIGH' || alertType === 'HIGH') {
+
+                pill.textContent = alertType === 'URGENT_HIGH' ? 'URGENT HIGH' : 'ABOVE TARGET';
+
+                pill.className = 'px-2.5 py-1 rounded-full text-xs font-bold tracking-wide bg-amber-500/20 text-amber-300 border border-amber-500/40';
+
+            } else if (alertType === 'TREND_DROP' || alertType === 'TREND_RISE') {
+
+                pill.textContent = alertType === 'TREND_DROP' ? 'RAPID DROP' : 'RAPID RISE';
+
+                pill.className = 'px-2.5 py-1 rounded-full text-xs font-bold tracking-wide bg-orange-500/20 text-orange-300 border border-orange-500/40';
+
+            } else {
+
+                pill.textContent = 'IN TARGET RANGE';
+
+                pill.className = 'px-2.5 py-1 rounded-full text-xs font-bold tracking-wide bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+
+            }
+
+        }
+
+
+
+        function renderChart() {
+
+            const container = document.getElementById('chart-container');
+
+            const canvas = document.getElementById('trendChart');
+
+            if (!container || !canvas) return;
+
+
+
+            const rect = container.getBoundingClientRect();
+
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+            canvas.width = Math.max(300, Math.round(rect.width * dpr));
+
+            canvas.height = Math.max(200, Math.round(rect.height * dpr));
+
+
+
+            const ctx = canvas.getContext('2d');
+
+            ctx.scale(dpr, dpr);
+
+
+
+            const W = rect.width;
+
+            const H = rect.height;
+
+            const pad = { top: 20, right: 24, bottom: 28, left: 46 };
+
+            const plotW = W - pad.left - pad.right;
+
+            const plotH = H - pad.top - pad.bottom;
+
+
+
+            ctx.clearRect(0, 0, W, H);
+
+
+
+            const now = Date.now();
+
+            const windowMs = state.chartHours * 3600 * 1000;
+
+            const minTime = now - windowMs;
+
+            const maxTime = now + 20 * 60 * 1000;
+
+
+
+            const visible = state.readings.filter(r => r.timestamp >= minTime);
+
+            const maxMmol = Math.max(16, state.thresholds.urgentHigh + 2, ...visible.map(r => r.mmol + 1.5));
+
+            const minMmol = 2.0;
+
+
+
+            const toX = (ts) => pad.left + ((ts - minTime) / (maxTime - minTime)) * plotW;
+
+            const toY = (mmol) => pad.top + plotH - ((mmol - minMmol) / (maxMmol - minMmol)) * plotH;
+
+
+
+            const yHigh = toY(state.thresholds.high);
+
+            const yLow = toY(state.thresholds.low);
+
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.12)';
+
+            ctx.fillRect(pad.left, yHigh, plotW, Math.max(2, yLow - yHigh));
+
+
+
+            const guides = [
+
+                { val: state.thresholds.high, color: 'rgba(251, 191, 36, 0.45)' },
+
+                { val: state.thresholds.low, color: 'rgba(244, 63, 94, 0.55)' }
+
+            ];
+
+            ctx.font = '10px "JetBrains Mono", monospace';
+
+            ctx.textAlign = 'right';
+
+            ctx.textBaseline = 'middle';
+
+
+
+            guides.forEach(g => {
+
+                const y = toY(g.val);
+
+                ctx.strokeStyle = g.color;
+
+                ctx.setLineDash([4, 4]);
+
+                ctx.beginPath();
+
+                ctx.moveTo(pad.left, y);
+
+                ctx.lineTo(pad.left + plotW, y);
+
+                ctx.stroke();
+
+                ctx.setLineDash([]);
+
+
+
+                ctx.fillStyle = '#94a3b8';
+
+                ctx.fillText(formatGlucose(g.val), pad.left - 8, y);
+
+            });
+
+
+
+            ctx.textAlign = 'center';
+
+            ctx.textBaseline = 'top';
+
+            const steps = 4;
+
+            for (let i = 0; i <= steps; i++) {
+
+                const ts = minTime + (i / steps) * windowMs;
+
+                const x = toX(ts);
+
+                const label = new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+                ctx.fillStyle = '#64748b';
+
+                ctx.fillText(label, x, H - pad.bottom + 8);
+
+            }
+
+
+
+            if (visible.length === 0) {
+
+                chartPointsCache = [];
+
+                ctx.font = '12px "Inter", sans-serif';
+
+                ctx.fillStyle = '#94a3b8';
+
+                ctx.textAlign = 'center';
+
+                ctx.textBaseline = 'middle';
+
+                ctx.fillText('No readings yet — log your first check above or link your CGM', pad.left + plotW / 2, pad.top + plotH / 2);
+
+                return;
+
+            }
+
+
+
+            ctx.strokeStyle = '#38bdf8';
+
+            ctx.lineWidth = 2.5;
+
+            ctx.beginPath();
+
+            visible.forEach((pt, idx) => {
+
+                const x = toX(pt.timestamp);
+
+                const y = toY(pt.mmol);
+
+                if (idx === 0) ctx.moveTo(x, y);
+
+                else ctx.lineTo(x, y);
+
+            });
+
+            ctx.stroke();
+
+
+
+            const analysis = analyzeReadings();
+
+            if (analysis && visible.length >= 2) {
+
+                const lastPt = visible[visible.length - 1];
+
+                const x1 = toX(lastPt.timestamp);
+
+                const y1 = toY(lastPt.mmol);
+
+                const x2 = toX(lastPt.timestamp + 20 * 60 * 1000);
+
+                const y2 = toY(analysis.forecastMmol);
+
+
+
+                ctx.strokeStyle = '#38bdf8';
+
+                ctx.lineWidth = 2;
+
+                ctx.setLineDash([5, 5]);
+
+                ctx.beginPath();
+
+                ctx.moveTo(x1, y1);
+
+                ctx.lineTo(x2, y2);
+
+                ctx.stroke();
+
+                ctx.setLineDash([]);
+
+
+
+                ctx.fillStyle = '#38bdf8';
+
+                ctx.beginPath();
+
+                ctx.arc(x2, y2, 3.5, 0, Math.PI * 2);
+
+                ctx.fill();
+
+            }
+
+
+
+            chartPointsCache = [];
+
+            visible.forEach(pt => {
+
+                const x = toX(pt.timestamp);
+
+                const y = toY(pt.mmol);
+
+                chartPointsCache.push({ x, y, pt });
+
+
+
+                let col = '#2dd4bf';
+
+                if (pt.mmol < state.thresholds.low) col = '#f43f5e';
+
+                else if (pt.mmol > state.thresholds.high) col = '#fbbf24';
+
+
+
+                ctx.fillStyle = '#020617';
+
+                ctx.beginPath();
+
+                ctx.arc(x, y, 5.5, 0, Math.PI * 2);
+
+                ctx.fill();
+
+
+
+                ctx.fillStyle = col;
+
+                ctx.beginPath();
+
+                ctx.arc(x, y, 4, 0, Math.PI * 2);
+
+                ctx.fill();
+
+            });
+
+        }
+
+
+
+        function renderTirAndStats() {
+
+            const total = state.readings.length;
+
+            const unitStr = state.unit === 'mgdl' ? 'mg/dL' : 'mmol/L';
+
+
+
+            if (total === 0) {
+
+                document.getElementById('tir-bar-low').style.width = '0%';
+
+                document.getElementById('tir-bar-target').style.width = '0%';
+
+                document.getElementById('tir-bar-high').style.width = '0%';
+
+                document.getElementById('tir-pct-low').textContent = '0%';
+
+                document.getElementById('tir-pct-target').textContent = '0%';
+
+                document.getElementById('tir-pct-high').textContent = '0%';
+
+                document.getElementById('stat-mean-glucose').textContent = '--';
+
+                document.getElementById('stat-gmi').textContent = '--';
+
+                return;
+
+            }
+
+
+
+            let lowCount = 0;
+
+            let highCount = 0;
+
+            let targetCount = 0;
+
+            let sumMmol = 0;
+
+
+
+            state.readings.forEach(r => {
+
+                sumMmol += r.mmol;
+
+                if (r.mmol < state.thresholds.low) lowCount++;
+
+                else if (r.mmol > state.thresholds.high) highCount++;
+
+                else targetCount++;
+
+            });
+
+
+
+            const lowPct = Math.round((lowCount / total) * 100);
+
+            const highPct = Math.round((highCount / total) * 100);
+
+            const targetPct = Math.max(0, 100 - lowPct - highPct);
+
+
+
+            document.getElementById('tir-bar-low').style.width = `${lowPct}%`;
+
+            document.getElementById('tir-bar-target').style.width = `${targetPct}%`;
+
+            document.getElementById('tir-bar-high').style.width = `${highPct}%`;
+
+
+
+            document.getElementById('tir-pct-low').textContent = `${lowPct}%`;
+
+            document.getElementById('tir-pct-target').textContent = `${targetPct}%`;
+
+            document.getElementById('tir-pct-high').textContent = `${highPct}%`;
+
+
+
+            const meanMmol = sumMmol / total;
+
+            const meanMgdl = meanMmol * MMOL_TO_MGDL;
+
+            const gmi = 3.31 + 0.02392 * meanMgdl;
+
+
+
+            document.getElementById('stat-mean-glucose').textContent = `${formatGlucose(meanMmol)} ${unitStr}`;
+
+            document.getElementById('stat-gmi').textContent = `${gmi.toFixed(1)}%`;
+
+        }
+
+
+
+        function renderLogbook() {
+
+            const tbody = document.getElementById('logbook-body');
+
+            if (!tbody) return;
+
+            tbody.innerHTML = '';
+
+
+
+            if (state.readings.length === 0) {
+
+                tbody.innerHTML = `
+
+                    <tr>
+
+                        <td colspan="6" class="py-8 px-4 text-center text-slate-400 text-xs">
+
+                            Logbook is clear and ready. Enter your first blood glucose reading above or link your CGM.
+
+                        </td>
+
+                    </tr>
+
+                `;
+
+                return;
+
+            }
+
+
+
+            const sortedDesc = [...state.readings].sort((a, b) => b.timestamp - a.timestamp);
+
+            const unitStr = state.unit === 'mgdl' ? 'mg/dL' : 'mmol/L';
+
+
+
+            sortedDesc.slice(0, 25).forEach(r => {
+
+                const tr = document.createElement('tr');
+
+                tr.className = 'hover:bg-slate-800/40 transition';
+
+
+
+                const timeStr = new Date(r.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+                const dateStr = new Date(r.timestamp).toLocaleDateString([], { month: 'short', day: 'numeric' });
+
+
+
+                let statusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300">IN RANGE</span>';
+
+                let valColor = 'text-teal-300';
+
+                if (r.mmol < state.thresholds.low) {
+
+                    statusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300">LOW</span>';
+
+                    valColor = 'text-rose-400';
+
+                } else if (r.mmol > state.thresholds.high) {
+
+                    statusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300">HIGH</span>';
+
+                    valColor = 'text-amber-300';
+
+                }
+
+
+
+                const macros = [];
+
+                if (r.carbs > 0) macros.push(`${r.carbs}g carbs`);
+
+                if (r.insulin > 0) macros.push(`${r.insulin}U`);
+
+
+
+                tr.innerHTML = `
+
+                    <td class="py-2.5 px-3 font-mono-num text-slate-300">
+
+                        <span class="font-bold text-white">${timeStr}</span>
+
+                        <span class="text-[10px] text-slate-500 ml-1">${dateStr}</span>
+
+                    </td>
+
+                    <td class="py-2.5 px-3 font-mono-num font-extrabold text-sm ${valColor}">
+
+                        ${formatGlucose(r.mmol)} <span class="text-[10px] font-normal text-slate-400">${unitStr}</span>
+
+                    </td>
+
+                    <td class="py-2.5 px-3">${statusBadge}</td>
+
+                    <td class="py-2.5 px-3 text-slate-300">${r.context}</td>
+
+                    <td class="py-2.5 px-3 font-mono-num text-slate-400">${macros.length ? macros.join(' · ') : '—'}</td>
+
+                    <td class="py-2.5 px-3 text-right">
+
+                        <button type="button" data-del-id="${r.id}" class="del-row-btn text-slate-500 hover:text-rose-400 px-2 py-1 rounded-lg hover:bg-rose-500/10 transition cursor-pointer" title="Delete Entry">
+
+                            Delete
+
+                        </button>
+
+                    </td>
+
+                `;
+
+                tbody.appendChild(tr);
+
+            });
+
+
+
+            document.querySelectorAll('.del-row-btn').forEach(btn => {
+
+                btn.addEventListener('click', async () => {
+
+                    const id = btn.dataset.delId;
+
+                    state.readings = state.readings.filter(item => String(item.id) !== String(id));
+
+                    await syncVaultToCloud();
+
+                    renderAll();
+
+                    showToast('Entry removed');
+
+                });
+
+            });
+
+        }
+
+
+
+        // ==========================================
+
+        // 6. BACKGROUND CHECK-IN TIMER & WAKE LOCK
+
+        // ==========================================
+
+        function updateReminderUI() {
+
+            const countdownEl = document.getElementById('reminder-countdown');
+
+            const nextAtEl = document.getElementById('reminder-next-at');
+
+            const toggleBtn = document.getElementById('btn-toggle-timer');
+
+
+
+            if (!state.reminder.active) {
+
+                countdownEl.textContent = 'PAUSED';
+
+                nextAtEl.textContent = 'Auto check-in reminders paused';
+
+                toggleBtn.textContent = 'PAUSED';
+
+                toggleBtn.className = 'px-2.5 py-1 rounded-lg bg-slate-800 text-slate-400 border border-slate-700 text-[11px] font-bold cursor-pointer';
+
+                return;
+
+            }
+
+
+
+            toggleBtn.textContent = 'ACTIVE';
+
+            toggleBtn.className = 'px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[11px] font-bold cursor-pointer';
+
+
+
+            const remainingMs = Math.max(0, state.reminder.nextReminderAt - Date.now());
+
+            const totalSecs = Math.ceil(remainingMs / 1000);
+
+            const hrs = Math.floor(totalSecs / 3600);
+
+            const mins = Math.floor((totalSecs % 3600) / 60);
+
+            const secs = totalSecs % 60;
+
+
+
+            countdownEl.textContent = `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+            const targetTimeStr = new Date(state.reminder.nextReminderAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+            nextAtEl.textContent = remainingMs === 0 ? 'Check-in due now!' : `Next check reminder at ${targetTimeStr}`;
+
+
+
+            document.querySelectorAll('.interval-btn').forEach(btn => {
+
+                const minsVal = Number(btn.dataset.mins);
+
+                if (minsVal === state.reminder.intervalMinutes) {
+
+                    btn.className = 'interval-btn py-1.5 rounded-xl bg-sky-500 text-slate-950 font-bold transition cursor-pointer';
+
+                } else {
+
+                    btn.className = 'interval-btn py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold transition cursor-pointer';
+
+                }
+
+            });
+
+        }
+
+
+
+        function evaluateReminderClock() {
+
+            updateReminderUI();
+
+            if (!state.reminder.active) return;
+
+
+
+            if (Date.now() >= state.reminder.nextReminderAt && !state.reminder.alarmFiredForTarget) {
+
+                state.reminder.alarmFiredForTarget = true;
+
+                fireAlarmBanner('REMINDER');
+
+            }
+
+        }
+
+
+
+        function resetReminderSchedule(minutes = state.reminder.intervalMinutes) {
+
+            state.reminder.intervalMinutes = minutes;
+
+            state.reminder.active = true;
+
+            state.reminder.nextReminderAt = Date.now() + minutes * 60 * 1000;
+
+            state.reminder.alarmFiredForTarget = false;
+
+            updateReminderUI();
+
+            syncVaultToCloud();
+
+        }
+
+
+
+        function startBackgroundTimerWorker() {
+
+            try {
+
+                const workerCode = `setInterval(() => postMessage('tick'), 1000);`;
+
+                const blob = new Blob([workerCode], { type: 'application/javascript' });
+
+                const worker = new Worker(URL.createObjectURL(blob));
+
+                worker.onmessage = () => evaluateReminderClock();
+
+            } catch (e) {
+
+                setInterval(evaluateReminderClock, 1000);
+
+            }
+
+        }
+
+
+
+        async function toggleWakeLock() {
+
+            const label = document.getElementById('wake-lock-label');
+
+            if (wakeLockSentinel) {
+
+                try {
+
+                    await wakeLockSentinel.release();
+
+                } catch (e) {}
+
+                wakeLockSentinel = null;
+
+                label.textContent = 'Keep Awake: Off';
+
+                showToast('Screen Wake Lock turned off');
+
+                return;
+
+            }
+
+
+
+            if (!('wakeLock' in navigator)) {
+
+                showToast('Keep Awake not supported in this browser');
+
+                return;
+
+            }
+
+
+
+            try {
+
+                wakeLockSentinel = await navigator.wakeLock.request('screen');
+
+                label.textContent = 'Keep Awake: ON';
+
+                showToast('Screen will stay awake for live alarms');
+
+                wakeLockSentinel.addEventListener('release', () => {
+
+                    wakeLockSentinel = null;
+
+                    label.textContent = 'Keep Awake: Off';
+
+                });
+
+            } catch (err) {
+
+                showToast('Browser blocked Wake Lock — keep app visible');
+
+            }
+
+        }
+
+
+
+        function downloadDeviceCalendarAlarm() {
+
+            const target = new Date(state.reminder.nextReminderAt);
+
+            const pad = (n) => String(n).padStart(2, '0');
+
+            const toIcsDate = (d) =>
+
+                `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`;
+
+
+
+            const startStr = toIcsDate(target);
+
+            const endStr = toIcsDate(new Date(target.getTime() + 10 * 60 * 1000));
+
+
+
+            const icsContent = [
+
+                'BEGIN:VCALENDAR',
+
+                'VERSION:2.0',
+
+                'PRODID:-//GlucoPulse//T1D Check-In Alarm//EN',
+
+                'BEGIN:VEVENT',
+
+                `UID:glucopulse-${Date.now()}@local`,
+
+                `DTSTAMP:${toIcsDate(new Date())}`,
+
+                `DTSTART:${startStr}`,
+
+                `DTEND:${endStr}`,
+
+                'SUMMARY:GlucoPulse: Check & Log Blood Sugar',
+
+                'DESCRIPTION:Automated T1D blood glucose check-in reminder from GlucoPulse.',
+
+                'BEGIN:VALARM',
+
+                'TRIGGER:-PT0M',
+
+                'ACTION:DISPLAY',
+
+                'DESCRIPTION:Time to check blood sugar!',
+
+                'END:VALARM',
+
+                'END:VEVENT',
+
+                'END:VCALENDAR'
+
+            ].join('\r\n');
+
+
+
+            const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+
+            const url = URL.createObjectURL(blob);
+
+            const a = document.createElement('a');
+
+            a.href = url;
+
+            a.download = 'GlucoPulse-CheckIn-Alarm.ics';
+
+            a.click();
+
+            URL.revokeObjectURL(url);
+
+            showToast('Downloaded device calendar alarm (.ics)');
+
+        }
+
+
+
+        // ==========================================
+
+        // 7. PERSONAL CROSS-DEVICE SYNC MODAL
+
+        // ==========================================
+
+        function updateDeviceSyncButtonLabel() {
+
+            const btnLabel = document.getElementById('device-sync-btn-label');
+
+            if (btnLabel) {
+
+                btnLabel.textContent = `Sync Key: ${state.deviceSyncKey}`;
+
+            }
+
+        }
+
+
+
+        document.getElementById('btn-open-device-sync').addEventListener('click', () => {
+
+            document.getElementById('modal-device-sync-key').textContent = state.deviceSyncKey;
+
+            document.getElementById('input-pair-sync-key').value = '';
+
+            document.getElementById('device-sync-modal').classList.remove('hidden');
+
+        });
+
+
+
+        document.getElementById('btn-close-device-sync').addEventListener('click', () => {
+
+            document.getElementById('device-sync-modal').classList.add('hidden');
+
+        });
+
+
+
+        document.getElementById('btn-copy-sync-key').addEventListener('click', () => {
+
+            const temp = document.createElement('textarea');
+
+            temp.value = state.deviceSyncKey;
+
+            document.body.appendChild(temp);
+
+            temp.select();
+
+            try {
+
+                document.execCommand('copy');
+
+                showToast(`Copied Sync Key: ${state.deviceSyncKey}`);
+
+            } catch (e) {
+
+                showToast(`Sync Key: ${state.deviceSyncKey}`);
+
+            }
+
+            document.body.removeChild(temp);
+
+        });
+
+
+
+        document.getElementById('btn-apply-sync-key').addEventListener('click', () => {
+
+            const entered = document.getElementById('input-pair-sync-key').value.trim().toUpperCase();
+
+            if (!entered || entered.length < 4) {
+
+                showToast('Please enter a valid Sync Key');
+
+                return;
+
+            }
+
+            state.deviceSyncKey = entered;
+
+            persistToLocalDevice();
+
+            updateDeviceSyncButtonLabel();
+
+            document.getElementById('device-sync-modal').classList.add('hidden');
+
+
+
+            if (db && currentUser) {
+
+                attachCloudVaultListener();
+
+                showToast(`Connected to Sync Key: ${entered}`);
+
+            } else {
+
+                showToast(`Sync Key saved (${entered}) — add Firebase config to sync across devices`);
+
+            }
+
+        });
+
+
+
+        // ==========================================
+
+        // 8. UNIT SWITCHER & CORE EVENT LISTENERS
+
+        // ==========================================
+
+        function applyUnitUI(unit, syncAfter = true) {
+
+            state.unit = unit;
+
+            const unitStr = unit === 'mgdl' ? 'mg/dL' : 'mmol/L';
+
+
+
+            const btnMmol = document.getElementById('unit-mmol');
+
+            const btnMgdl = document.getElementById('unit-mgdl');
+
+
+
+            if (unit === 'mmol') {
+
+                btnMmol.className = 'px-2.5 py-1.5 rounded-lg font-bold bg-teal-500 text-slate-950 transition cursor-pointer';
+
+                btnMgdl.className = 'px-2.5 py-1.5 rounded-lg font-semibold text-slate-400 hover:text-white transition cursor-pointer';
+
+            } else {
+
+                btnMgdl.className = 'px-2.5 py-1.5 rounded-lg font-bold bg-teal-500 text-slate-950 transition cursor-pointer';
+
+                btnMmol.className = 'px-2.5 py-1.5 rounded-lg font-semibold text-slate-400 hover:text-white transition cursor-pointer';
+
+            }
+
+
+
+            document.getElementById('form-unit-label').textContent = unitStr;
+
+            const inputEl = document.getElementById('input-glucose');
+
+            inputEl.step = unit === 'mgdl' ? '1' : '0.1';
+
+            inputEl.placeholder = unit === 'mgdl' ? 'e.g. 112' : 'e.g. 6.2';
+
+
+
+            document.querySelectorAll('.settings-unit').forEach(el => {
+
+                el.textContent = unitStr;
+
+            });
+
+
+
+            renderAll();
+
+            if (syncAfter) syncVaultToCloud();
+
+        }
+
+
+
+        document.getElementById('unit-mmol').addEventListener('click', () => applyUnitUI('mmol', true));
+
+        document.getElementById('unit-mgdl').addEventListener('click', () => applyUnitUI('mgdl', true));
+
+
+
+        document.getElementById('btn-audio-toggle').addEventListener('click', async () => {
+
+            await AlarmAudio.init();
+
+            state.audioEnabled = !state.audioEnabled;
+
+            document.getElementById('icon-audio-on').classList.toggle('hidden', !state.audioEnabled);
+
+            document.getElementById('icon-audio-off').classList.toggle('hidden', state.audioEnabled);
+
+            if (!state.audioEnabled) AlarmAudio.stopLoop();
+
+            showToast(state.audioEnabled ? 'Alarm audio enabled' : 'Alarm audio muted');
+
+        });
+
+
+
+        document.getElementById('btn-wake-lock').addEventListener('click', toggleWakeLock);
+
+        document.getElementById('btn-device-alarm').addEventListener('click', downloadDeviceCalendarAlarm);
+
+
+
+        document.getElementById('btn-acknowledge-alarm').addEventListener('click', dismissAlarmBanner);
+
+        document.getElementById('btn-snooze-reminder').addEventListener('click', () => {
+
+            dismissAlarmBanner();
+
+            resetReminderSchedule(10);
+
+            showToast('Reminder snoozed for 10 minutes');
+
+        });
+
+
+
+        // Test Alarms Dropdown
+
+        const testDropdown = document.getElementById('test-alarms-dropdown');
+
+        document.getElementById('btn-test-menu').addEventListener('click', (e) => {
+
+            e.stopPropagation();
+
+            testDropdown.classList.toggle('hidden');
+
+        });
+
+
+
+        document.addEventListener('click', () => {
+
+            testDropdown.classList.add('hidden');
+
+        });
+
+
+
+        document.querySelectorAll('[data-test]').forEach(btn => {
+
+            btn.addEventListener('click', async () => {
+
+                await AlarmAudio.init();
+
+                testDropdown.classList.add('hidden');
+
+                fireAlarmBanner(btn.dataset.test);
+
+            });
+
+        });
+
+
+
+        // Check-In Timer Controls
+
+        document.getElementById('btn-toggle-timer').addEventListener('click', () => {
+
+            state.reminder.active = !state.reminder.active;
+
+            if (state.reminder.active && state.reminder.nextReminderAt <= Date.now()) {
+
+                state.reminder.nextReminderAt = Date.now() + state.reminder.intervalMinutes * 60 * 1000;
+
+                state.reminder.alarmFiredForTarget = false;
+
+            }
+
+            updateReminderUI();
+
+            syncVaultToCloud();
+
+        });
+
+
+
+        document.getElementById('btn-demo-5s').addEventListener('click', async () => {
+
+            await AlarmAudio.init();
+
+            state.reminder.active = true;
+
+            state.reminder.nextReminderAt = Date.now() + 5000;
+
+            state.reminder.alarmFiredForTarget = false;
+
+            updateReminderUI();
+
+            showToast('5-second check-in alarm demo started');
+
+        });
+
+
+
+        document.querySelectorAll('.interval-btn').forEach(btn => {
+
+            btn.addEventListener('click', () => {
+
+                const mins = Number(btn.dataset.mins);
+
+                resetReminderSchedule(mins);
+
+                showToast(`Check-in interval set to ${btn.textContent}`);
+
+            });
+
+        });
+
+
+
+        // Glucose Log Form Submission
+
+        document.getElementById('glucose-form').addEventListener('submit', async (e) => {
+
+            e.preventDefault();
+
+            await AlarmAudio.init();
+
+
+
+            const rawVal = document.getElementById('input-glucose').value;
+
+            const mmolVal = toInternalMmol(rawVal);
+
+            if (!mmolVal || mmolVal <= 0) return;
+
+
+
+            const offsetMins = Number(document.getElementById('input-time-offset').value) || 0;
+
+            const context = document.getElementById('input-context').value;
+
+            const carbs = Number(document.getElementById('input-carbs').value) || 0;
+
+            const insulin = Number(document.getElementById('input-insulin').value) || 0;
+
+
+
+            const newEntry = {
+
+                id: 'reading-' + Date.now(),
+
+                timestamp: Date.now() - offsetMins * 60 * 1000,
+
+                mmol: Number(mmolVal.toFixed(2)),
+
+                context,
+
+                carbs,
+
+                insulin
+
+            };
+
+
+
+            state.readings.push(newEntry);
+
+
+
+            document.getElementById('input-glucose').value = '';
+
+            document.getElementById('input-carbs').value = '';
+
+            document.getElementById('input-insulin').value = '';
+
+
+
+            if (state.activeAlarm === 'REMINDER') {
+
+                dismissAlarmBanner();
+
+            }
+
+            resetReminderSchedule(state.reminder.intervalMinutes);
+
+            renderAll();
+
+
+
+            const fb = document.getElementById('entry-feedback');
+
+            fb.classList.remove('hidden');
+
+            setTimeout(() => fb.classList.add('hidden'), 3000);
+
+
+
+            const analysis = analyzeReadings();
+
+            if (analysis && analysis.alertType !== 'NORMAL') {
+
+                const unitStr = state.unit === 'mgdl' ? 'mg/dL' : 'mmol/L';
+
+                fireAlarmBanner(
+
+                    analysis.alertType,
+
+                    `${formatGlucose(analysis.latest.mmol)} ${unitStr} (${analysis.arrow} ${analysis.trendLabel})`
+
+                );
+
+            }
+
+        });
+
+
+
+        // Clear All Readings (2-Step Inline Confirmation)
+
+        let clearConfirmTimeout = null;
+
+        let awaitingClearConfirm = false;
+
+
+
+        document.getElementById('btn-clear-all-readings').addEventListener('click', async () => {
+
+            const btn = document.getElementById('btn-clear-all-readings');
+
+            const label = document.getElementById('clear-all-label');
+
+
+
+            if (state.readings.length === 0) {
+
+                showToast('Logbook is already clear');
+
+                return;
+
+            }
+
+
+
+            if (!awaitingClearConfirm) {
+
+                awaitingClearConfirm = true;
+
+                label.textContent = 'Confirm Clear?';
+
+                btn.classList.add('bg-rose-600', 'text-white', 'border-rose-400');
+
+                clearConfirmTimeout = setTimeout(() => {
+
+                    awaitingClearConfirm = false;
+
+                    label.textContent = 'Clear All';
+
+                    btn.classList.remove('bg-rose-600', 'text-white', 'border-rose-400');
+
+                }, 3500);
+
+                return;
+
+            }
+
+
+
+            clearTimeout(clearConfirmTimeout);
+
+            awaitingClearConfirm = false;
+
+            label.textContent = 'Clear All';
+
+            btn.classList.remove('bg-rose-600', 'text-white', 'border-rose-400');
+
+
+
+            state.readings = [];
+
+            dismissAlarmBanner();
+
+            renderAll();
+
+            await syncVaultToCloud();
+
+            showToast('All readings cleared — ready for fresh use');
+
+        });
+
+
+
+        // Chart Time Horizon Filter & Hover Inspection
+
+        document.querySelectorAll('.horizon-btn').forEach(btn => {
+
+            btn.addEventListener('click', () => {
+
+                state.chartHours = Number(btn.dataset.hours);
+
+                document.querySelectorAll('.horizon-btn').forEach(b => {
+
+                    b.className = Number(b.dataset.hours) === state.chartHours
+
+                        ? 'horizon-btn px-2.5 py-1 rounded-lg bg-slate-800 text-teal-300 font-bold cursor-pointer'
+
+                        : 'horizon-btn px-2.5 py-1 rounded-lg text-slate-400 hover:text-white cursor-pointer';
+
+                });
+
+                renderChart();
+
+            });
+
+        });
+
+
+
+        const trendCanvas = document.getElementById('trendChart');
+
+        trendCanvas.addEventListener('pointermove', (e) => {
+
+            const rect = trendCanvas.getBoundingClientRect();
+
+            const px = e.clientX - rect.left;
+
+            const py = e.clientY - rect.top;
+
+
+
+            let closest = null;
+
+            let minDist = 26;
+
+            chartPointsCache.forEach(item => {
+
+                const d = Math.hypot(item.x - px, item.y - py);
+
+                if (d < minDist) {
+
+                    minDist = d;
+
+                    closest = item.pt;
+
+                }
+
+            });
+
+
+
+            const infoEl = document.getElementById('chart-hover-info');
+
+            if (closest) {
+
+                const tStr = new Date(closest.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+                const uStr = state.unit === 'mgdl' ? 'mg/dL' : 'mmol/L';
+
+                infoEl.textContent = `${tStr} — ${formatGlucose(closest.mmol)} ${uStr} (${closest.context})`;
+
+            } else {
+
+                infoEl.textContent = 'Hover or tap any point on the curve for details';
+
+            }
+
+        });
+
+
+
+        // Export CSV
+
+        document.getElementById('btn-export-csv').addEventListener('click', () => {
+
+            if (state.readings.length === 0) {
+
+                showToast('No readings to export yet');
+
+                return;
+
+            }
+
+            const unitStr = state.unit === 'mgdl' ? 'mg/dL' : 'mmol/L';
+
+            const rows = [['Timestamp', `Glucose (${unitStr})`, 'Context', 'Carbs (g)', 'Insulin (U)']];
+
+            [...state.readings]
+
+                .sort((a, b) => b.timestamp - a.timestamp)
+
+                .forEach(r => {
+
+                    rows.push([
+
+                        new Date(r.timestamp).toISOString(),
+
+                        formatGlucose(r.mmol),
+
+                        `"${r.context}"`,
+
+                        r.carbs || 0,
+
+                        r.insulin || 0
+
+                    ]);
+
+                });
+
+
+
+            const csv = rows.map(r => r.join(',')).join('\n');
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+
+            const url = URL.createObjectURL(blob);
+
+            const a = document.createElement('a');
+
+            a.href = url;
+
+            a.download = `GlucoPulse-Logbook-${new Date().toISOString().slice(0, 10)}.csv`;
+
+            a.click();
+
+            URL.revokeObjectURL(url);
+
+            showToast('Exported glucose logbook CSV');
+
+        });
+
+
+
+        // Thresholds Modal
+
+        document.getElementById('btn-open-settings').addEventListener('click', () => {
+
+            document.getElementById('set-urgent-low').value = toDisplayNum(state.thresholds.urgentLow);
+
+            document.getElementById('set-low').value = toDisplayNum(state.thresholds.low);
+
+            document.getElementById('set-high').value = toDisplayNum(state.thresholds.high);
+
+            document.getElementById('set-urgent-high').value = toDisplayNum(state.thresholds.urgentHigh);
+
+            document.getElementById('set-rate-limit').value = state.unit === 'mgdl'
+
+                ? (state.thresholds.rateLimit * MMOL_TO_MGDL).toFixed(1)
+
+                : state.thresholds.rateLimit.toFixed(2);
+
+            document.getElementById('settings-modal').classList.remove('hidden');
+
+        });
+
+
+
+        document.getElementById('btn-close-settings').addEventListener('click', () => {
+
+            document.getElementById('settings-modal').classList.add('hidden');
+
+        });
+
+
+
+        document.getElementById('btn-reset-defaults').addEventListener('click', () => {
+
+            state.thresholds = { urgentLow: 3.0, low: 3.9, high: 10.0, urgentHigh: 13.9, rateLimit: 0.11 };
+
+            document.getElementById('set-urgent-low').value = toDisplayNum(state.thresholds.urgentLow);
+
+            document.getElementById('set-low').value = toDisplayNum(state.thresholds.low);
+
+            document.getElementById('set-high').value = toDisplayNum(state.thresholds.high);
+
+            document.getElementById('set-urgent-high').value = toDisplayNum(state.thresholds.urgentHigh);
+
+            document.getElementById('set-rate-limit').value = state.unit === 'mgdl' ? '2.0' : '0.11';
+
+        });
+
+
+
+        document.getElementById('settings-form').addEventListener('submit', async (e) => {
+
+            e.preventDefault();
+
+            state.thresholds.urgentLow = toInternalMmol(document.getElementById('set-urgent-low').value);
+
+            state.thresholds.low = toInternalMmol(document.getElementById('set-low').value);
+
+            state.thresholds.high = toInternalMmol(document.getElementById('set-high').value);
+
+            state.thresholds.urgentHigh = toInternalMmol(document.getElementById('set-urgent-high').value);
+
+            const rawRate = parseFloat(document.getElementById('set-rate-limit').value) || 0.11;
+
+            state.thresholds.rateLimit = state.unit === 'mgdl' ? rawRate / MMOL_TO_MGDL : rawRate;
+
+
+
+            document.getElementById('settings-modal').classList.add('hidden');
+
+            renderAll();
+
+            await syncVaultToCloud();
+
+            showToast('Alarm thresholds updated');
+
+        });
+
+
+
+        // ==========================================
+
+        // 9. CGM SENSOR STREAM, NIGHTSCOUT & CARERS
+
+        // ==========================================
+
+        const CGM_GUIDES = {
+
+            nologin: `<strong>Have Only the Sensor (No Official App & No Login)?</strong><br>
+
+                Web browsers cannot pair directly with raw medical Bluetooth sensors on their own, so you use a <strong>free zero-login Bluetooth reader app</strong> on your phone to talk straight to the sensor:<br>
+
+                • <strong>Android:</strong> Install <strong>Juggluco</strong> (for Libre 2/3) or <strong>xDrip+</strong> (for Dexcom G6/G7 & Libre) — scan the sensor or enter the 4-digit code printed on the sensor applicator. <strong>No Dexcom/Abbott account or login needed.</strong><br>
+
+                • <strong>iPhone:</strong> Install <strong>Shuggah</strong> or <strong>xDrip4iOS</strong> — pairs directly with the sensor via Bluetooth with no login.<br>
+
+                • Enable the app's Nightscout/web output and paste it below so GlucoPulse receives every reading automatically.`,
+
+            dexcom: `<strong>Linking Dexcom (G6, G7, or ONE+):</strong><br>
+
+                1. Open your official <strong>Dexcom app</strong> on your phone, tap <strong>Share</strong> at the top, and turn Sharing <strong>ON</strong>.<br>
+
+                2. Link your Dexcom Share account to a free <strong>Nightscout</strong> bridge (via Nightscout Pro, Railway, or xDrip+ Follower).<br>
+
+                3. Paste your personal Nightscout URL below — GlucoPulse will pull your live sensor readings automatically every 5 minutes.`,
+
+            libre: `<strong>Linking FreeStyle Libre (Libre 2, Libre 2 Plus, or Libre 3):</strong><br>
+
+                1. In your <strong>FreeStyle LibreLink app</strong>, open Menu → <strong>Connected Apps</strong> → <strong>LibreLinkUp</strong> and accept the connection.<br>
+
+                2. Run a free <strong>LibreLinkUp-to-Nightscout</strong> uploader (such as Nightscout LibreLinkUp bridge or xDrip+).<br>
+
+                3. Paste your Nightscout URL below to sync your continuous readings and trigger 3-carer alarms automatically.`,
+
+            medtronic: `<strong>Linking Medtronic Guardian / Simplera / xDrip+:</strong><br>
+
+                1. Enable <strong>CareLink Connect</strong> in your Medtronic app, or open <strong>xDrip+</strong> Settings → Cloud Upload → <strong>Nightscout Sync (REST-API)</strong>.<br>
+
+                2. Copy your Nightscout base URL into the field below and tap <strong>Sync Bridge Now</strong>.`
+
+        };
+
+
+
+        document.querySelectorAll('.cgm-guide-tab').forEach(tab => {
+
+            tab.addEventListener('click', () => {
+
+                const key = tab.dataset.cgmGuide;
+
+                document.getElementById('cgm-guide-box').innerHTML = CGM_GUIDES[key] || CGM_GUIDES.nologin;
+
+                document.querySelectorAll('.cgm-guide-tab').forEach(t => {
+
+                    t.className = t === tab
+
+                        ? 'cgm-guide-tab px-2.5 py-1 rounded-lg bg-teal-500 text-slate-950 font-bold cursor-pointer'
+
+                        : 'cgm-guide-tab px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-semibold cursor-pointer';
+
+                });
+
+            });
+
+        });
+
+
+
+        function updateCgmAndCarerBadges() {
+
+            const dot = document.getElementById('cgm-status-dot');
+
+            const label = document.getElementById('cgm-status-label');
+
+            const simBtn = document.getElementById('btn-toggle-cgm-sim');
+
+
+
+            if (state.cgm.simActive) {
+
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-teal-400 animate-ping';
+
+                label.textContent = 'Live CGM Stream (Active)';
+
+                label.className = 'text-xs font-mono-num text-teal-300 font-semibold';
+
+                simBtn.textContent = 'Stop Live Stream';
+
+                simBtn.className = 'px-2.5 py-1 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-[11px] font-semibold text-rose-200 transition cursor-pointer';
+
+            } else if (state.cgm.nightscoutUrl) {
+
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+
+                label.textContent = 'Nightscout Bridge Connected';
+
+                label.className = 'text-xs font-mono-num text-emerald-300 font-semibold';
+
+                simBtn.textContent = 'Start Live CGM Stream';
+
+                simBtn.className = 'px-2.5 py-1 rounded-xl bg-teal-500/15 hover:bg-teal-500/25 border border-teal-500/30 text-[11px] font-semibold text-teal-300 transition cursor-pointer';
+
+            } else {
+
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
+
+                label.textContent = 'Manual / Standby';
+
+                label.className = 'text-xs font-mono-num text-slate-400';
+
+                simBtn.textContent = 'Start Live CGM Stream';
+
+                simBtn.className = 'px-2.5 py-1 rounded-xl bg-teal-500/15 hover:bg-teal-500/25 border border-teal-500/30 text-[11px] font-semibold text-teal-300 transition cursor-pointer';
+
+            }
+
+
+
+            document.getElementById('display-circle-code').textContent = state.careCircleCode;
+
+            const modalCodeEl = document.getElementById('modal-circle-code');
+
+            if (modalCodeEl) modalCodeEl.textContent = state.careCircleCode;
+
+
+
+            const configuredCount = state.carers.filter(c => c.name.trim() || c.phone.trim() || c.ntfyTopic.trim()).length;
+
+            document.getElementById('btn-carers-label').textContent = `Link CGM & 3 Carers (${configuredCount}/3)`;
+
+        }
+
+
+
+        async function ingestCgmReading(mmolVal, sourceTag = 'CGM Auto-Sync') {
+
+            const clampedMmol = Math.max(2.1, Math.min(24.0, Number(mmolVal.toFixed(1))));
+
+            const newEntry = {
+
+                id: 'cgm-' + Date.now(),
+
+                timestamp: Date.now(),
+
+                mmol: clampedMmol,
+
+                context: sourceTag,
+
+                carbs: 0,
+
+                insulin: 0
+
+            };
+
+            state.readings.push(newEntry);
+
+            await syncVaultToCloud();
+
+            renderAll();
+
+
+
+            const analysis = analyzeReadings();
+
+            if (analysis && analysis.alertType !== 'NORMAL') {
+
+                const unitLabel = state.unit === 'mgdl' ? 'mg/dL' : 'mmol/L';
+
+                fireAlarmBanner(
+
+                    analysis.alertType,
+
+                    `CGM Alert: ${formatGlucose(analysis.latest.mmol)} ${unitLabel} (${analysis.arrow} ${analysis.trendLabel})`
+
+                );
+
+            }
+
+        }
+
+
+
+        function toggleSimulatedCgmStream() {
+
+            AlarmAudio.init();
+
+            if (state.cgm.simActive) {
+
+                state.cgm.simActive = false;
+
+                clearInterval(state.cgm.simTimer);
+
+                state.cgm.simTimer = null;
+
+                updateCgmAndCarerBadges();
+
+                showToast('Live CGM stream stopped');
+
+                return;
+
+            }
+
+
+
+            state.cgm.simActive = true;
+
+            updateCgmAndCarerBadges();
+
+            showToast('Live CGM stream started (simulating sensor updates)');
+
+
+
+            const emitNextPacket = () => {
+
+                const last = state.readings[state.readings.length - 1];
+
+                const base = last ? last.mmol : 6.5;
+
+                const drift = (Math.random() - 0.48) * 0.65;
+
+                ingestCgmReading(base + drift, 'CGM Sensor Stream');
+
+            };
+
+
+
+            emitNextPacket();
+
+            state.cgm.simTimer = setInterval(emitNextPacket, 6000);
+
+        }
+
+
+
+        async function syncFromNightscout() {
+
+            const urlInput = document.getElementById('input-ns-url').value.trim().replace(/\/+$/, '');
+
+            const token = document.getElementById('input-ns-token').value.trim();
+
+            const fb = document.getElementById('ns-sync-feedback');
+
+
+
+            if (!urlInput) {
+
+                fb.textContent = 'Enter your Nightscout bridge URL above, or use Start Live CGM Stream to test.';
+
+                fb.classList.remove('hidden');
+
+                return;
+
+            }
+
+
+
+            fb.textContent = 'Fetching latest CGM sensor packet...';
+
+            fb.classList.remove('hidden');
+
+
+
+            try {
+
+                const endpoint = `${urlInput}/api/v1/entries.json?count=6${token ? `&token=${encodeURIComponent(token)}` : ''}`;
+
+                const resp = await fetch(endpoint);
+
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+
+                const entries = await resp.json();
+
+
+
+                if (Array.isArray(entries) && entries.length > 0) {
+
+                    const newest = entries[0];
+
+                    const mgdl = Number(newest.sgv);
+
+                    if (mgdl > 0) {
+
+                        const mmol = mgdl / MMOL_TO_MGDL;
+
+                        await ingestCgmReading(mmol, 'Nightscout CGM');
+
+                        fb.textContent = `Synced ${formatGlucose(mmol)} ${state.unit === 'mgdl' ? 'mg/dL' : 'mmol/L'} from CGM bridge.`;
+
+                    }
+
+                } else {
+
+                    fb.textContent = 'Connected, but no recent sensor entries were returned.';
+
+                }
+
+            } catch (err) {
+
+                fb.textContent = 'Could not reach bridge URL (check CORS/URL) — Live CGM Stream remains available.';
+
+            }
+
+        }
+
+
+
+        function renderCarerSlotsModal() {
+
+            const container = document.getElementById('carers-form-list');
+
+            container.innerHTML = '';
+
+
+
+            state.carers.forEach((carer, index) => {
+
+                const row = document.createElement('div');
+
+                row.className = 'p-3 rounded-xl bg-slate-900 border border-slate-800 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center text-xs';
+
+                row.innerHTML = `
+
+                    <div class="sm:col-span-3">
+
+                        <label class="block text-[10px] font-bold text-purple-300 mb-1">Carer ${index + 1} Name</label>
+
+                        <input data-carer-idx="${index}" data-field="name" type="text" value="${carer.name || ''}" placeholder="e.g. Sarah (Mum)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white" />
+
+                    </div>
+
+                    <div class="sm:col-span-3">
+
+                        <label class="block text-[10px] font-semibold text-slate-400 mb-1">Mobile (SMS Alert)</label>
+
+                        <input data-carer-idx="${index}" data-field="phone" type="tel" value="${carer.phone || ''}" placeholder="+44 7700 900077" class="w-full font-mono-num bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white" />
+
+                    </div>
+
+                    <div class="sm:col-span-3">
+
+                        <label class="block text-[10px] font-semibold text-slate-400 mb-1">ntfy.sh Push Topic</label>
+
+                        <input data-carer-idx="${index}" data-field="ntfyTopic" type="text" value="${carer.ntfyTopic || ''}" placeholder="gp-sarah-alert" class="w-full font-mono-num bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white" />
+
+                    </div>
+
+                    <div class="sm:col-span-3">
+
+                        <label class="block text-[10px] font-semibold text-slate-400 mb-1">Notify On</label>
+
+                        <select data-carer-idx="${index}" data-field="rule" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-slate-200">
+
+                            <option value="ALL" ${carer.rule === 'ALL' ? 'selected' : ''}>All Alarms & Checks</option>
+
+                            <option value="URGENT_ONLY" ${carer.rule === 'URGENT_ONLY' ? 'selected' : ''}>Urgent Lows & Drops</option>
+
+                        </select>
+
+                    </div>
+
+                `;
+
+                container.appendChild(row);
+
+            });
+
+        }
+
+
+
+        function startCarerFollowMode(code) {
+
+            const cleanCode = code.trim().toUpperCase();
+
+            if (!cleanCode) return;
+
+
+
+            if (!db) {
+
+                showToast('Add your Firebase config first to enable live Care Circle following');
+
+                return;
+
+            }
+
+
+
+            if (state.followUnsubscribe) {
+
+                state.followUnsubscribe();
+
+                state.followUnsubscribe = null;
+
+            }
+
+
+
+            state.followCode = cleanCode;
+
+            document.getElementById('follow-mode-banner').classList.remove('hidden');
+
+            document.getElementById('following-code-label').textContent = cleanCode;
+
+            document.getElementById('cgm-carers-modal').classList.add('hidden');
+
+            showToast(`Following Care Circle ${cleanCode}`);
+
+
+
+            const circleRef = doc(db, 'artifacts', appId, 'public', 'data', 'care_circles', cleanCode);
+
+            state.followUnsubscribe = onSnapshot(
+
+                circleRef,
+
+                (snap) => {
+
+                    if (!snap.exists()) return;
+
+                    const data = snap.data();
+
+                    if (data.unit) applyUnitUI(data.unit, false);
+
+                    if (data.thresholds) state.thresholds = { ...state.thresholds, ...data.thresholds };
+
+                    if (Array.isArray(data.recentReadings)) {
+
+                        state.readings = data.recentReadings;
+
+                        renderAll();
+
+                    }
+
+                    if (data.activeAlert && data.activeAlert.type) {
+
+                        fireAlarmBanner(data.activeAlert.type, `Carer Follow Alert (${cleanCode}): ${data.activeAlert.title}`);
+
+                    }
+
+                },
+
+                (err) => {
+
+                    console.error('Carer follow error:', err);
+
+                }
+
+            );
+
+        }
+
+
+
+        function exitCarerFollowMode() {
+
+            if (state.followUnsubscribe) {
+
+                state.followUnsubscribe();
+
+                state.followUnsubscribe = null;
+
+            }
+
+            state.followCode = null;
+
+            document.getElementById('follow-mode-banner').classList.add('hidden');
+
+            initApp();
+
+        }
+
+
+
+        document.getElementById('btn-copy-circle-code').addEventListener('click', () => {
+
+            const temp = document.createElement('textarea');
+
+            temp.value = state.careCircleCode;
+
+            document.body.appendChild(temp);
+
+            temp.select();
+
+            try {
+
+                document.execCommand('copy');
+
+                showToast(`Copied Care Circle Code: ${state.careCircleCode}`);
+
+            } catch (e) {
+
+                showToast(`Care Circle Code: ${state.careCircleCode}`);
+
+            }
+
+            document.body.removeChild(temp);
+
+        });
+
+
+
+        document.getElementById('btn-toggle-cgm-sim').addEventListener('click', toggleSimulatedCgmStream);
+
+
+
+        document.getElementById('btn-open-cgm-carers').addEventListener('click', () => {
+
+            document.getElementById('input-ns-url').value = state.cgm.nightscoutUrl || '';
+
+            document.getElementById('input-ns-token').value = state.cgm.apiToken || '';
+
+            document.getElementById('modal-circle-code').textContent = state.careCircleCode;
+
+            renderCarerSlotsModal();
+
+            document.getElementById('cgm-carers-modal').classList.remove('hidden');
+
+        });
+
+
+
+        document.getElementById('btn-close-cgm-carers').addEventListener('click', () => {
+
+            document.getElementById('cgm-carers-modal').classList.add('hidden');
+
+        });
+
+
+
+        document.getElementById('btn-sync-ns-now').addEventListener('click', syncFromNightscout);
+
+
+
+        document.getElementById('btn-test-carer-dispatch').addEventListener('click', async () => {
+
+            await AlarmAudio.init();
+
+            document.querySelectorAll('[data-carer-idx]').forEach(el => {
+
+                const idx = Number(el.dataset.carerIdx);
+
+                const field = el.dataset.field;
+
+                state.carers[idx][field] = el.value;
+
+            });
+
+            updateCgmAndCarerBadges();
+
+            document.getElementById('cgm-carers-modal').classList.add('hidden');
+
+            fireAlarmBanner('LOW', 'Test Emergency Alert to Designated Family & Carers');
+
+        });
+
+
+
+        document.getElementById('btn-start-follow').addEventListener('click', () => {
+
+            const code = document.getElementById('input-follow-code').value;
+
+            if (code.trim()) startCarerFollowMode(code);
+
+        });
+
+
+
+        document.getElementById('btn-exit-follow').addEventListener('click', exitCarerFollowMode);
+
+
+
+        document.getElementById('btn-save-cgm-carers').addEventListener('click', async () => {
+
+            state.cgm.nightscoutUrl = document.getElementById('input-ns-url').value.trim();
+
+            state.cgm.apiToken = document.getElementById('input-ns-token').value.trim();
+
+
+
+            document.querySelectorAll('[data-carer-idx]').forEach(el => {
+
+                const idx = Number(el.dataset.carerIdx);
+
+                const field = el.dataset.field;
+
+                state.carers[idx][field] = el.value;
+
+            });
+
+
+
+            if (state.cgm.pollTimer) clearInterval(state.cgm.pollTimer);
+
+            if (state.cgm.nightscoutUrl) {
+
+                state.cgm.pollTimer = setInterval(syncFromNightscout, 5 * 60 * 1000);
+
+            }
+
+
+
+            updateCgmAndCarerBadges();
+
+            document.getElementById('cgm-carers-modal').classList.add('hidden');
+
+            await syncVaultToCloud();
+
+            showToast('CGM & 3-Carer settings saved');
+
+        });
+
+
+
+        window.addEventListener('resize', () => {
+
+            renderChart();
+
+        });
+
+
+
+        // ==========================================
+
+        // 10. BOOTSTRAP (CLOUD OR STANDALONE PWA)
+
+        // ==========================================
+
+        async function initApp() {
+
+            hydrateFromLocalDevice();
+
+            updateDeviceSyncButtonLabel();
+
+            applyUnitUI(state.unit, false);
+
+            startBackgroundTimerWorker();
+
+            updateReminderUI();
+
+            updateCgmAndCarerBadges();
+
+            renderAll();
+
+
+
+            if (!firebaseConfig) {
+
+                updateSyncBadge('Local Device Mode · Add Firebase Config for Multi-Device Sync', false);
+
+                evaluateReminderClock();
+
+                return;
+
+            }
+
+
+
+            try {
+
+                const app = initializeApp(firebaseConfig);
+
+                auth = getAuth(app);
+
+                db = getFirestore(app);
+
+
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+
+                    await signInWithCustomToken(auth, __initial_auth_token);
+
+                } else {
+
+                    await signInAnonymously(auth);
+
+                }
+
+
+
+                currentUser = auth.currentUser;
+
+                if (!currentUser) {
+
+                    updateSyncBadge('Offline Mode · Saved on Device', false);
+
+                    return;
+
+                }
+
+
+
+                updateSyncBadge(`Cloud Synced · Live Across Devices (${state.deviceSyncKey})`, true);
+
+                attachCloudVaultListener();
+
+                evaluateReminderClock();
+
+            } catch (err) {
+
+                console.error('Initialization error:', err);
+
+                updateSyncBadge('Offline Fallback Mode · Saved on Device', false);
+
+            }
+
+        }
+
+
+
+        initApp();
+
+    </script>
+
+</body>
+
+</html>
